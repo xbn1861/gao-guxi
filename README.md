@@ -101,6 +101,10 @@ pnpm dev                          # http://localhost:5173
 > 💡 workflow 里的 `deploy-pages` job 已预配置好 `VITE_BASE: /gao-guxi/`（GitHub Pages 是子路径
 > 部署 `用户名.github.io/仓库名/`，必须设置，否则页面白屏）。Vercel/Netlify 是根路径部署，不需要。
 
+## 关于本项目
+
+> 本项目从架构设计、策略引擎到前端页面的**全部代码均由 AI（DeepSeek）根据需求整理生成**。作者只负责提出需求与想法、做方案裁决和最终验收，不参与具体代码实现。
+
 ## 致谢
 
 - [AkShare](https://github.com/akfamily/akshare) — 行情、财务与分红数据主源
