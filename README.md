@@ -1,1 +1,100 @@
-# gao-guxi
+# A股高股息监测网站
+
+基于"攒股收息"策略的 A 股高股息每日监测看板：每个交易日收盘后自动拉取行情、财务与分红数据，按四大门槛筛选、打标、打分并分类展示。
+
+**纯静态架构**：无后端服务、无数据库运维、无消息推送、无人工复核。
+每天由 GitHub Actions 自动拉取数据并生成 `frontend/public/data.json`，托管平台自动重新部署。
+
+```
+数据源(AkShare 多源) → GitHub Actions(每交易日 18:00) → data.json → Vercel / Netlify / GitHub Pages
+```
+
+## 文档导航
+
+| 文档 | 内容 |
+|---|---|
+| [docs/01-系统架构设计.md](docs/01-系统架构设计.md) | 总体架构、模块职责、口径与性能策略 |
+| [docs/02-数据库设计.md](docs/02-数据库设计.md) | 历史表 DDL、ER 关系（现仅回测用） |
+| [docs/03-前端UI设计规范.md](docs/03-前端UI设计规范.md) | 页面模块、色彩规范、Vue3 组件结构 |
+
+## 核心规则速览
+
+- **四大门槛**（攒股池，缺一不可）：PB≤1 · PE≤15 · 换手≤1% · 预期年化股息率≥5%；夕阳行业黑名单一票否决。
+- **三池**：攒股池（按分数排序，位置≤40%从容分批、90%+等回调）/ 差一点·等达标 / 优质公司·等好价。
+- **防陷阱**：分红断档 / 现金流恶化 / 近一年无分红 / 异常高息 / PB 历史分位。
+- **分数**：105 分制加分 + 扣分项，全部档位见 `backend/app/strategy_params.json`（由 `backend/app/params.py` 求值）。
+
+## 目录结构
+
+```
+├── build_static.py                # ⭐ 一键静态化主脚本（拉取→打分→data.json）
+├── .github/workflows/
+│   └── daily_update.yml           # ⭐ 每交易日 18:00 自动更新 data.json
+├── backend/app/                   # 计算引擎（fetcher/cleaner/scoring/classifier）
+│   ├── strategy_params.json       # 全部策略参数：门槛/权重/黑名单/防陷阱因子
+│   └── snapshot.py                # 每日一表主流程（被 build_static 调用）
+├── frontend/                      # Vue3 + Vite + TailwindCSS 纯静态前端
+│   ├── public/data.json           # ⭐ 每日自动生成的数据（构建时打进 dist）
+│   └── src/                       # 组件/数据层（fetch('/data.json')）
+├── data_static/*.csv              # 央企国企/区域银行静态名单
+└── docs/                          # 设计文档
+```
+
+## 数据更新机制（全自动）
+
+1. 每周一至周五北京时间 18:00，GitHub Actions 自动运行 `python build_static.py`。
+2. 脚本实时拉取数据、计算打分，生成 `frontend/public/data.json` 并自动 `git commit + push`。
+3. 托管平台检测到 push，自动重新部署——无需任何人工操作。
+4. **容错**：数据源失败时 `data.json` 写入 `status: "error"`，页面显示"今日数据拉取失败，请稍后再试"，不会崩溃。
+
+> ⚠️ GitHub Actions 定时任务可能有 15~30 分钟的调度延迟，属正常现象。也可在仓库
+> Actions 页面手动点击 "Run workflow" 立即更新。
+
+## 本地开发
+
+```bash
+# 1) 生成数据（二选一）
+pip install -r backend/requirements.txt
+python build_static.py --demo     # 内置演示数据（离线，秒出）
+python build_static.py            # 实时拉取并计算当日（约 5~10 分钟）
+
+# 2) 启动前端
+cd frontend
+pnpm install --registry https://registry.npmmirror.com
+pnpm dev                          # http://localhost:5173
+```
+
+`backend/` 目录现在是纯计算引擎（打分/清洗/多源拉取），FastAPI/数据库/Redis
+仅作回测用途保留，日常运行不需要。
+
+## 部署（三选一，全免费）
+
+### 方案 A：Vercel（推荐，最简单）
+
+1. 把整个项目 push 到 GitHub 仓库。
+2. 打开 [vercel.com](https://vercel.com)，用 GitHub 账号登录，点 **Add New → Project**。
+3. 选择你的仓库 **Import**，唯一要改的一项：**Root Directory** 填 `frontend`。
+4. 点 **Deploy**，完成。以后每天 Actions 推送新 data.json 时会自动重新部署。
+
+### 方案 B：Netlify
+
+1. push 到 GitHub 后，打开 [netlify.com](https://netlify.com)，点 **Add new site → Import an existing project**。
+2. 选择 GitHub 仓库，构建配置填三项：
+   - **Build command**：`pnpm install && pnpm build`
+   - **Publish directory**：`frontend/dist`
+   - **Root directory（可选）**：留空即可
+3. 点 **Deploy site**，完成。每天自动更新。
+
+### 方案 C：GitHub Pages
+
+1. 仓库 **Settings → Pages → Build and deployment → Source** 选 **GitHub Actions**。
+2. 把 `.github/workflows/daily_update.yml` 末尾注释里的 `deploy-pages` job 取消注释，
+   并把其中 `VITE_BASE: /<你的仓库名>/` 改成实际仓库名。
+3. 推送后，每天数据更新完会自动构建前端并发布到 Pages。
+
+> 💡 GitHub Pages 是子路径部署（`用户名.github.io/仓库名/`），必须设置 `VITE_BASE`，
+> 否则页面白屏。Vercel/Netlify 是根路径部署，不需要。
+
+## 免责声明
+
+**数据仅供参考，不构成投资建议。**

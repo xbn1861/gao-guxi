@@ -1,0 +1,156 @@
+# -*- coding: utf-8 -*-
+"""一键静态化主脚本：实时拉取 → 打分 → frontend/public/data.json。
+
+纯静态架构：无数据库、无 Redis、无 API 服务、无人工复核。
+用法：
+    python build_static.py          # 实时拉取并计算当日
+    python build_static.py --demo   # 内置演示数据（离线，验证页面用）
+
+容错：拉取/计算失败时输出 {"status": "error", ...} 且正常退出（退出码 0），
+不崩溃，让 GitHub Actions 的提交步骤照常执行。
+"""
+import argparse
+import json
+import logging
+import math
+import sys
+from datetime import date, datetime
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+OUT = ROOT / "frontend" / "public" / "data.json"
+sys.path.insert(0, str(ROOT / "backend"))
+
+logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+
+
+def _safe_streams():
+    """Windows 中文系统下管道输出默认 GBK，emoji（✅📊）会 UnicodeEncodeError。
+
+    管道输出统一走 UTF-8；交互式终端走 WriteConsoleW 原生 Unicode，仅需兜底替换。
+    """
+    for s in (sys.stdout, sys.stderr):
+        if hasattr(s, "reconfigure"):
+            try:
+                if s.isatty():
+                    s.reconfigure(errors="replace")
+                else:
+                    s.reconfigure(encoding="utf-8", errors="replace")
+            except Exception:
+                pass
+
+
+def _clean(v, default=None):
+    """numpy 标量/NaN → JSON 安全的 Python 原生值。"""
+    if v is None:
+        return default
+    if isinstance(v, float) and math.isnan(v):
+        return default
+    if isinstance(v, bool):
+        return v
+    if hasattr(v, "item"):          # numpy scalar → python scalar
+        v = v.item()
+        if isinstance(v, float) and math.isnan(v):
+            return default
+    return v
+
+
+def _json_field(v, default):
+    """DB 格式的 JSON 字符串 → 原生结构；已是原生则原样（清洗后）返回。"""
+    if isinstance(v, str) and v:
+        try:
+            return json.loads(v)
+        except Exception:
+            return default
+    if v is None:
+        return default
+    return v
+
+
+def row_to_dict(r: dict) -> dict:
+    """DataFrame 一行 → data.json 的干净明细（原生类型，无 JSON 字符串）。"""
+    return {
+        "symbol": _clean(r.get("symbol")),
+        "name": _clean(r.get("name")),
+        "industry": _clean(r.get("industry")),
+        "close": _clean(r.get("close")),
+        "pb": _clean(r.get("pb")),
+        "pe": _clean(r.get("pe")),
+        "turnover": _clean(r.get("turnover")),
+        "dividend_yield": _clean(r.get("dividend_yield")),
+        "spread": _clean(r.get("spread")),
+        "price_position": _clean(r.get("price_position")),
+        "roe_3y": _clean(r.get("roe_3y")),
+        "debt_ratio": _clean(r.get("debt_ratio")),
+        "div_yoy": _clean(r.get("div_yoy")),
+        "np_yoy": _clean(r.get("np_yoy")),
+        "payout_ratio": _clean(r.get("payout_ratio")),
+        "pb_percentile": _clean(r.get("pb_percentile")),
+        "div_gap_count": _clean(r.get("div_gap_count")),
+        "no_recent_dividend": bool(_clean(r.get("no_recent_dividend"), False)),
+        "fake_high_yield": bool(_clean(r.get("fake_high_yield"), False)),
+        "cashflow_bad": bool(_clean(r.get("cashflow_bad"), False)),
+        "tags": _json_field(r.get("tags"), []),
+        "gates": _json_field(r.get("gates"), {}),
+        "gate_fail_cnt": _clean(r.get("gate_fail_cnt")),
+        "score_total": _clean(r.get("score_total")),
+        "score_detail": _json_field(r.get("score_detail"), None),
+        "pool": _clean(r.get("pool")),
+        "position_advice": _clean(r.get("position_advice")),
+        "alert": _json_field(r.get("alert"), []),
+    }
+
+
+def export_json(data: dict) -> None:
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    OUT.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def main() -> None:
+    _safe_streams()
+    ap = argparse.ArgumentParser(description="生成静态 data.json")
+    ap.add_argument("--demo", action="store_true", help="内置演示数据（离线）")
+    args = ap.parse_args()
+
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    try:
+        from app.fetcher import fetch_10y_yield
+        from app.params import bonus_max, load_params
+        from app.snapshot import build_snapshot
+
+        params = load_params(refresh=True)
+        teny = fetch_10y_yield(params.get("display", {}).get("teny_fallback", 2.0))
+        if args.demo:
+            from seed_demo import demo_snapshot_rows
+            raw = demo_snapshot_rows(params, teny)
+            raw.sort(key=lambda x: x["score_total"], reverse=True)
+        else:
+            raw = build_snapshot(save=False).to_dict("records")
+
+        data = {
+            "status": "ok",
+            "date": str(date.today()),
+            "generated_at": now_str,
+            "source": "demo" if args.demo else "live",
+            "teny_yield": teny,
+            "params_version": params.get("version"),
+            "bonus_max": bonus_max(params),
+            "rows": [row_to_dict(r) for r in raw],
+        }
+        logging.info("共 %d 行候选", len(data["rows"]))
+    except Exception as e:  # 容错：不崩溃，输出错误状态
+        data = {
+            "status": "error",
+            "date": str(date.today()),
+            "generated_at": now_str,
+            "error": f"{type(e).__name__}: {e}",
+            "rows": [],
+        }
+        logging.error("生成失败: %s", data["error"])
+
+    export_json(data)
+    print(f"✅ 已生成 {OUT}（status={data['status']}, {len(data['rows'])} 行）")
+
+
+if __name__ == "__main__":
+    main()
