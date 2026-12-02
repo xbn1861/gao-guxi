@@ -97,7 +97,7 @@ def fetch_spot() -> pd.DataFrame:
     映射失败时行业降级为空字符串，行业黑名单过滤自然放行，不中断整表。
     """
     df = None
-    for name, fn in (("东财", _spot_em), ("腾讯", _spot_tx)):
+    for name, fn in (("腾讯", _spot_tx), ("东财", _spot_em)):
         try:
             df = fn()
             if df is not None and not df.empty:
@@ -158,9 +158,12 @@ def _div_sina(symbol: str) -> pd.DataFrame:
 
 
 def fetch_dividend(symbol: str) -> Tuple[Optional[pd.DataFrame], Optional[str]]:
-    """分红送配，多源容错。"""
-    return _try_sources([("东财", _div_east), ("新浪", _div_sina),
-                         ("baostock", _div_baostock),
+    """分红送配，多源容错。
+
+    东财优先：新浪明细缺「每股股利」列会被校验拒收，且 _try_sources
+    只看非空不看列名，新浪在前会堵住东财（12-02 实测）。
+    """
+    return _try_sources([("东财", _div_east), ("baostock", _div_baostock),
                          ("Tushare", _tushare_div)], symbol)
 
 
