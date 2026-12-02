@@ -1,71 +1,97 @@
-# A股高股息监测网站
+# A股高股息价值白马监测网站
 
-基于"攒股收息"策略的 A 股高股息每日监测看板：每个交易日收盘后自动拉取行情、财务与分红数据，按四大门槛筛选、打标、打分并分类展示。
+基于「攒股收息」策略的 A 股**价值白马股**每日监测看板：先立标准（六要素）、再定分（要素权重打分）、再筛选——从全市场 5000+ 只中筛出 80 只真正「分得久、钱是真的、价格没透支」的标的，每个交易日收盘后自动增量更新。
 
 ## 项目特性
 
-- **全自动**：GitHub Actions 每交易日 18:00 自动运行，数据更新即部署，零运维。
-- **纯静态**：无后端服务、无数据库、无消息推送，数据落成 `data.json` ＋静态托管。
-- **增量更新**：带日期缓存（`backend/cache/` 随仓库持久化），慢变数据 5 天一刷、日K 只补缺失日——单日网络请求量约为全量方案的 1/10。
+- **两段式漏斗**：全市场 → 行情宽松筛（PB/换手/主板，约 375 只）→ 价值白马硬门槛（连续分红≥10年、股息率≥4%、分红率30~70%），终筛 **80 只**。
+- **五要素打分**：不为打分而打分——按「分得久、钱是真的、白马之马、收益锚、价格没透支」五要素设计权重（基础分 100），剔除 PE、换手等伪要素。
+- **连续分红不依赖单一数据源**：本地分红计算 ∨ 盈慢网映射（`scrape_cont_div_web.py`）互为备份，量级缺口另有 12 年回填脚本（`refresh_dividend_12y.py`）。
+- **全自动**：GitHub Actions 每交易日 18:00 增量更新，数据无变化跳过部署，零运维。
+- **纯静态**：无后端服务，数据落成 `data.json` ＋静态托管。
 - **统一校验**：多源数据逐份复核（完整性＋准确度＋跨源一致性），不合格不落缓存。
-- **容错降级**：单源失败自动切换备用源，拉取失败回退过期缓存兜底（旧数据继续展示，不丢行），全部失败时保留仓库既有 `data.json`，页面不崩溃。
-- **数据可溯源**：`data.json` 每行带 `data_date`（五类缓存中最旧刷新日期），页面页脚直接显示「数据截至」与「更新时间」，数据新不新鲜一眼可见。
+- **容错降级**：单源失败自动切换备用源，拉取失败回退过期缓存兜底，全部失败时保留既有 `data.json`，页面永不空白。
+- **数据可溯源**：`data.json` 每行带 `data_date`（五类缓存中最旧刷新日期），页脚直接显示「数据截至」。
+
+## 筛选体系（两段式漏斗）
+
+```
+全市场 A 股（~5300 只）
+   ▼ 第一段：行情宽松筛
+     PB≤1.3 · PE>0（只做亏损排除）· 换手≤1.5% · 沪深主板 · 剔ST/夕阳行业黑名单
+   ▼ ~375 只
+第二段：价值白马硬门槛（不达标直接出局）
+     连续分红≥10年 · 股息率≥4% · 分红率 30~70%
+   ▼ 80 只入表打分
+```
+
+> 连续分红年数取「本地计算 ∨ 盈慢网映射」较大值：本地分红缓存窗口不足时由网页映射补齐（107+ 只实测），baostock 12 年回填完成后本地自动为主。
+
+## 五要素打分体系（基础分 ≈100）
+
+| 要素 | 检验指标 | 满分 |
+|---|---|---|
+| **分红持续性** | 连续分红年限（≥20年→12 / ≥15→10 / ≥12→6 / ≥10→4） | 12 |
+| **分红成长** | 分红同比（≥30%→12 / ≥15%→9 / ≥5%→6 / >0→3） | 12 |
+| **分红有边界** | 分红率 30~70%→6（≥90% 吃家底只给 2） | 6 |
+| **盈利真实性** | 净现比（≥1.2→13 / ≥1.0→10 / ≥0.8→7） | 13 |
+| **现金流覆盖** | FCF/分红（≥1.5→12 / ≥1.2→9 / ≥1.0→6） | 12 |
+| **白马之马·能力** | ROE 三年（≥15→10 / ≥12→8 / ≥10→6） | 10 |
+| **白马之马·成长** | 净利同比（≥30%→10 / ≥10%→8 / ≥0→5） | 10 |
+| **收益锚** | 股息率（≥6%→12 / ≥5%→9 / ≥4%→6） | 12 |
+| **估值边际** | PB（≤0.5→8 / ≤0.7→6 / ≤1.0→4） | 8 |
+| **生意属性（校准）** | 弱周期行业→3 · 央企国企→2 | 5 |
+
+额外加分：PB 处于近 5 年最低 10% 分位 +5；买点位置≤30% +3。
+
+扣分项：分红断档 −10（区间互斥防双扣）｜零增长 −6（−30~0）｜减息 −6（<−30）｜区域银行 −8｜杠杆>75% −4（银行豁免）｜盈降 −4。
+
+> **设计逻辑**：「分得久 + 钱是真的」占 50 分（一半），是攒股收息的命根子；PE 与换手不参与打分（PE 只做亏损排除——周期顶的低 PE 是价值陷阱，换手是交易热度不是质地）。
+
+## 三池分类
+
+- **攒股池**：四大门槛全中（PB≤1 · PE≤15 · 换手≤1% · 股息率≥5%），位置≤40% 从容分批、90%+ 等回调。
+- **差一点·等达标**：四大门槛只差一项。
+- **未入池**：其余（数据仍入表展示）。
 
 ## 架构与每日流程
 
 ```
-数据源：AkShare(腾讯/东财/新浪/同花顺) ── 腾讯ifzq日K ── baostock ── Tushare(预留)
-   │ 全市场快照 1 次 → 预筛出候选池
+数据源：AkShare(腾讯/东财) ── 腾讯ifzq日K ── baostock ── 盈慢网(连续分红年数)
    ▼
 GitHub Actions(每交易日 18:00)
    ├── 缓存层 cache.py     慢变数据 TTL 5 天 / 日K 只补缺失日
    ├── 校验层 validator.py 完整性 + 准确度 + 跨源一致性，不合格不落缓存
-   ├── 计算引擎 snapshot.py 打标 / 打分 / 分类
+   ├── 计算引擎 snapshot.py 硬门槛 → 打标 / 五要素打分 / 三池分类
    ▼
 frontend/public/data.json ──► 推送 gh-pages 分支 ──► GitHub Pages 自动部署
 ```
 
-每个交易日 18:00 的执行流程：
-
-1. 拉取全市场快照（1 次调用），按四大门槛放宽版预筛出候选池（约 700 只）。
-2. 逐只候选做**增量更新**：财务/分红/现金流/PB历史命中缓存零请求，日K 只补缺失的 1~2 行；10Y 国债收益率全程 1 次。
-3. 全部数据经校验层复核后打标、打分、分类，生成 `data.json` 自动提交推送。
-4. 托管平台检测到 push，自动重新部署——无需任何人工操作。
-
-> 候选名单每天现算：新达标股票自动全量拉取并纳入监测，掉出者缓存保留（再达标时自动刷新），整条链路自愈。
-
-## 文档导航
-
-| 文档 | 内容 |
-|---|---|
-| [docs/01-系统架构设计.md](docs/01-系统架构设计.md) | 总体架构、模块职责、口径与性能策略 |
-| [docs/02-数据库设计.md](docs/02-数据库设计.md) | 历史表 DDL、ER 关系（现仅回测用） |
-| [docs/03-前端UI设计规范.md](docs/03-前端UI设计规范.md) | 页面模块、色彩规范、Vue3 组件结构 |
-| [docs/04-数据库重构与回测设计.md](docs/04-数据库重构与回测设计.md) | 数据库重构与回测设计 |
-
-## 核心规则速览
-
-- **四大门槛**（攒股池，缺一不可）：PB≤1 · PE≤15 · 换手≤1% · 预期年化股息率≥5%；夕阳行业黑名单一票否决。
-- **三池**：攒股池（按分数排序，位置≤40%从容分批、90%+等回调）/ 差一点·等达标 / 优质公司·等好价。
-- **防陷阱**：分红断档 / 现金流恶化 / 近一年无分红 / 异常高息 / PB 历史分位。
-- **分数**：105 分制加分 + 扣分项，全部档位见 `backend/app/strategy_params.json`（由 `backend/app/params.py` 求值）。
+1. 拉取全市场快照（1 次调用），第一段预筛出候选池。
+2. 逐只候选增量更新：财务/分红/现金流/PB历史命中缓存零请求，日K 只补缺失日；10Y 国债收益率全程 1 次。
+3. 价值白马硬门槛过滤 → 五要素打分 → 三池分类，生成 `data.json` 自动提交推送。
+4. 托管平台检测到 push，自动重新部署。
 
 ## 目录结构
 
 ```
 ├── build_static.py                # ⭐ 一键静态化主脚本（增量拉取→校验→打分→data.json）
-├── populate_cache.py              # 缓存预填充脚本（本机手动运行，不进 Actions）
+├── populate_cache.py              # 缓存预填充脚本（本机手动运行）
 ├── preview_cache.py               # 纯缓存预览脚本（零逐股网络请求，写 frontend/dist/data.json）
-├── gap_fill.py                    # 缓存缺口针对性补齐脚本（绕开预筛直补五类缺口）
-├── refresh_financial_eps.py       # 财务缓存 EPS 回填脚本（分片并行，argv=分片号/总分片数）
+├── gap_fill.py                    # 缓存缺口针对性补齐脚本
+├── scrape_cont_div_web.py         # ⭐ 盈慢网连续分红年数抓取（每日刷新，1秒/只节流）
+├── refresh_dividend_12y.py        # 分红缓存 12 年回填脚本（分片并行）
+├── refresh_financial_eps.py       # 财务缓存 EPS 回填脚本
 ├── .github/workflows/
 │   └── daily_update.yml           # ⭐ 每交易日 18:00 自动更新 data.json
 ├── backend/app/                   # 计算引擎（fetcher/cleaner/scoring/classifier）
-│   ├── strategy_params.json       # 全部策略参数：门槛/权重/黑名单/防陷阱因子/缓存TTL
+│   ├── strategy_params.json       # 全部策略参数：门槛/权重/扣分/黑名单/缓存TTL
 │   ├── cache.py                   # ⭐ 带日期的本地缓存层（慢变数据增量更新+失败回退）
-│   ├── validator.py               # 🛡 数据统一校验层（完整性+准确度+跨源一致性）
-│   └── snapshot.py                # 每日一表主流程（被 build_static 调用）
-├── backend/cache/                 # 数据缓存（随仓库提交，Actions 跨运行持久）
+│   ├── validator.py               # 🛡 数据统一校验层
+│   └── snapshot.py                # 每日一表主流程（两段式筛选+打分）
+├── backend/cache/                 # 数据缓存（仅入表 80 只，随仓库提交）
+│   ├── cont_div_web.json          # 盈慢网连续分红年数映射（code → 年数）
+│   └── {dividend,financial,cashflow,pb_hist,kline}/<symbol>.json
 ├── frontend/                      # Vue3 + Vite + TailwindCSS 纯静态前端
 │   ├── public/data.json           # ⭐ 每日自动生成的数据（构建时打进 dist）
 │   └── src/                       # 组件/数据层（fetch('/data.json')）
@@ -77,75 +103,50 @@ frontend/public/data.json ──► 推送 gh-pages 分支 ──► GitHub Page
 
 **启用方式：把项目 push 到 GitHub 即可，零配置。** `.github/workflows/daily_update.yml` 自动生效：
 
-1. 每周一至周五北京时间 18:00（UTC 10:00），GitHub Actions 自动运行 `python build_static.py`。
-2. **交易日过滤**：法定节假日（春节/国庆等）通过 AkShare 交易日历自动跳过，不产生空提交；
-   日历接口失败或尚未覆盖当年时保守照常运行——宁可多跑，不漏跑。
-3. **增量更新 + 复核**：按「架构与每日流程」执行，生成 `frontend/public/data.json` 并自动
-   `git commit + push`（连同 `backend/cache/`，提交人显示为 github-actions[bot]）。
-4. 托管平台检测到 push，自动重新部署页面。
-5. **容错**：数据源失败时优先保留仓库既有 `data.json`（页面继续展示既有数据，最坏只是数据不新鲜）；
-   仅当仓库无完好 `data.json` 时才写入 `status: "error"`，页面显示"今日数据拉取失败，请稍后再试"，不会崩溃。
-6. **幂等部署**：数据（除生成时间戳）与前端均无变化时跳过 gh-pages 推送，不触发无意义的重复部署。
+1. 每周一至五北京时间 18:00 自动运行，法定节假日通过交易日历自动跳过。
+2. **增量更新 + 复核**：80 只候选做增量拉取与五要素打分，生成 `data.json` 自动提交推送（连同 `backend/cache/`）。
+3. 托管平台检测到 push，自动重新部署页面。
+4. **容错**：数据源失败时优先保留仓库既有 `data.json`（页面继续展示，最坏只是数据不新鲜）。
+5. **幂等部署**：数据（除生成时间戳）与前端均无变化时跳过 gh-pages 推送。
 
-> ⚠️ GitHub Actions 定时任务可能有 15~30 分钟的调度延迟，属正常现象。
-> 💡 想立即更新：仓库 **Actions → 每日数据更新 → Run workflow** 手动触发，无需等定时。
+> ⚠️ GitHub Actions 定时任务可能有 15~30 分钟调度延迟，属正常现象。
+> 💡 想立即更新：仓库 Actions → 每日数据更新 → Run workflow 手动触发。
 
 ## 本地开发
 
 ```bash
-# 1) 生成数据（二选一）
+# 1) 生成数据
 pip install -r backend/requirements.txt
 python build_static.py --demo     # 内置演示数据（离线，秒出）
-python populate_cache.py          # 首次建议先预填充缓存（实时拉取，约 1 小时）
-python build_static.py            # 实时增量拉取并计算当日（缓存满后约 10 分钟）
+python populate_cache.py          # 首次先预填充缓存（实时拉取）
+python build_static.py            # 实时增量拉取并计算当日
 
-# 2) 启动前端
+# 2) 刷新连续分红映射（盈慢网，每日一次）
+python scrape_cont_div_web.py
+
+# 3) 启动前端
 cd frontend
 pnpm install --registry https://registry.npmmirror.com
 pnpm dev                          # http://localhost:5173
 ```
 
-`backend/` 目录现在是纯计算引擎（打分/清洗/多源拉取），FastAPI/数据库/Redis
-仅作回测用途保留，日常运行不需要。
+## 部署
 
-## 部署（三选一，全免费）
+仓库 **Settings → Pages → Build and deployment → Source** 选 **Deploy from a branch: gh-pages / root**（已预配置）。
 
-### 方案 A：Vercel（备选，最简单）
-
-1. 把整个项目 push 到 GitHub 仓库。
-2. 打开 [vercel.com](https://vercel.com)，用 GitHub 账号登录，点 **Add New → Project**。
-3. 选择你的仓库 **Import**，唯一要改的一项：**Root Directory** 填 `frontend`。
-4. 点 **Deploy**，完成。以后每天 Actions 推送新 data.json 时会自动重新部署。
-
-### 方案 B：Netlify
-
-1. push 到 GitHub 后，打开 [netlify.com](https://netlify.com)，点 **Add new site → Import an existing project**。
-2. 选择 GitHub 仓库，构建配置填三项：
-   - **Build command**：`pnpm install && pnpm build`
-   - **Publish directory**：`frontend/dist`
-   - **Root directory（可选）**：留空即可
-3. 点 **Deploy site**，完成。每天自动更新。
-
-### 方案 C：GitHub Pages（已预配置，推荐）
-
-1. 仓库 **Settings → Pages → Build and deployment → Source** 选 **Deploy from a branch: gh-pages / root**（只需做一次）。
-2. 打开 **Actions → 每日数据更新 → Run workflow → 绿色 Run workflow 按钮**，手动跑一次。
-3. 完成后访问 `https://<用户名>.github.io/<仓库名>/` 即可。
-   以后每个交易日 18:00 数据更新完会自动重新部署页面。
-
-> 💡 workflow 里的 `update-pages` job 已预配置好 `VITE_BASE: /gao-guxi/`（GitHub Pages 是子路径
-> 部署 `用户名.github.io/仓库名/`，必须设置，否则页面白屏）：构建前端后强推 gh-pages 分支，
-> GitHub 检测到 gh-pages push 自动重新部署。Vercel/Netlify 是根路径部署，不需要。
+- workflow 里的 `update-pages` job 已内置 `VITE_BASE: /gao-guxi/`（GitHub Pages 子路径部署必须设置，否则白屏）。
+- 手动部署：`cd frontend && VITE_BASE=/gao-guxi/ npm run build`，把 `dist/` 内容强推 gh-pages 分支。
+- 访问 `https://<用户名>.github.io/<仓库名>/` 即可。
 
 ## 关于本项目
 
-> 本项目从架构设计、策略引擎到前端页面的**全部代码均由 AI（DeepSeek）根据需求整理生成**。作者只负责提出需求与想法、做方案裁决和最终验收，不参与具体代码实现。
+> 本项目从架构设计、策略引擎到前端页面的**全部代码均由 AI（Hermes Agent / GLM）根据需求整理生成**。作者只负责提出需求与想法、做方案裁决和最终验收，不参与具体代码实现。
 
 ## 致谢
 
 - [AkShare](https://github.com/akfamily/akshare) — 行情、财务与分红数据主源
 - [baostock](http://www.baostock.com) — 行业映射、估值历史、日K与财务数据源
-- [Tushare](https://github.com/waditu/tushare) — 数据兜底源
+- [盈慢网](https://www.yingman.com/fenhong) — 连续分红年数映射数据源
 
 ## 免责声明
 
