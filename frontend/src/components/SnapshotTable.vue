@@ -18,6 +18,7 @@ const COLUMNS = [
   { key: 'pe', label: 'PE', hide: 'hidden lg:table-cell' },
   { key: 'turnover', label: '换手%', hide: 'hidden xl:table-cell' },
   { key: 'dividend_yield', label: '股息%', hide: '' },
+  { key: 'cont_div_years', label: '连续分红', hide: 'hidden xl:table-cell' },
   { key: 'spread', label: '利差', hide: 'hidden xl:table-cell' },
   { key: 'roe_3y', label: 'ROE', hide: 'hidden md:table-cell' },
   { key: 'debt_ratio', label: '负债%', hide: 'hidden xl:table-cell' },
@@ -107,6 +108,7 @@ const view = computed(() => {
             <td class="hidden lg:table-cell px-2 py-2 text-right tabular-nums">{{ r.pe ?? '--' }}</td>
             <td class="hidden xl:table-cell px-2 py-2 text-right tabular-nums">{{ r.turnover ?? '--' }}</td>
             <td class="px-2 py-2 text-right tabular-nums text-terminal-red">{{ r.dividend_yield ?? '--' }}</td>
+            <td class="hidden xl:table-cell px-2 py-2 text-right tabular-nums">{{ r.cont_div_years ?? '--' }}</td>
             <td class="hidden xl:table-cell px-2 py-2 text-right tabular-nums" :class="spreadClass(r.spread)">
               {{ r.spread ?? '--' }}
             </td>
@@ -130,7 +132,7 @@ const view = computed(() => {
             </td>
           </tr>
           <tr v-if="!view.length">
-            <td colspan="15" class="px-2 py-10 text-center text-terminal-gray">暂无数据</td>
+            <td colspan="16" class="px-2 py-10 text-center text-terminal-gray">暂无数据</td>
           </tr>
         </tbody>
       </table>
