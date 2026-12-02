@@ -14,13 +14,13 @@ const sortDir = ref(-1)          // -1 降序（默认分数降序），1 升序
 
 const COLUMNS = [
   { key: 'close', label: '现价', hide: 'hidden lg:table-cell' },
+  { key: 'dividend_yield', label: '股息%', hide: '' },
   { key: 'pb', label: 'PB', hide: '' },
   { key: 'pe', label: 'PE', hide: 'hidden lg:table-cell' },
-  { key: 'turnover', label: '换手%', hide: 'hidden xl:table-cell' },
-  { key: 'dividend_yield', label: '股息%', hide: '' },
-  { key: 'cont_div_years', label: '连续分红', hide: '' },
-  { key: 'spread', label: '利差', hide: 'hidden xl:table-cell' },
   { key: 'roe_3y', label: 'ROE', hide: 'hidden md:table-cell' },
+  { key: 'turnover', label: '换手%', hide: 'hidden xl:table-cell' },
+  { key: 'spread', label: '利差', hide: 'hidden xl:table-cell' },
+  { key: 'cont_div_years', label: '连续分红', hide: '' },
   { key: 'div_yoy', label: '分红同比', hide: 'hidden md:table-cell' },
   { key: 'score_total', label: '得分', hide: '' },
 ]
@@ -70,7 +70,6 @@ const view = computed(() => {
           <tr class="text-terminal-gray">
             <th class="px-2 py-2 text-left font-normal">排名</th>
             <th class="px-2 py-2 text-left font-normal">代码/名称</th>
-            <th class="px-2 py-2 text-left font-normal">Tag</th>
             <th
               v-for="c in COLUMNS"
               :key="c.key"
@@ -82,6 +81,7 @@ const view = computed(() => {
               <span v-if="sortKey === c.key" class="text-terminal-blue">{{ sortDir === -1 ? '↓' : '↑' }}</span>
             </th>
             <th class="hidden md:table-cell px-2 py-2 text-left font-normal">位置%</th>
+            <th class="px-2 py-2 text-left font-normal">Tag</th>
           </tr>
         </thead>
         <tbody>
@@ -96,29 +96,29 @@ const view = computed(() => {
               <div class="font-medium">{{ r.name }}</div>
               <div class="text-xs text-terminal-gray">{{ r.symbol }}</div>
             </td>
+            <td class="hidden lg:table-cell px-2 py-2 text-right tabular-nums">{{ r.close ?? '--' }}</td>
+            <td class="px-2 py-2 text-right tabular-nums text-terminal-red">{{ r.dividend_yield ?? '--' }}</td>
+            <td class="px-2 py-2 text-right tabular-nums">{{ r.pb ?? '--' }}</td>
+            <td class="hidden lg:table-cell px-2 py-2 text-right tabular-nums">{{ r.pe ?? '--' }}</td>
+            <td class="hidden md:table-cell px-2 py-2 text-right tabular-nums" :class="roeClass(r.roe_3y)">
+              {{ r.roe_3y ?? '--' }}
+            </td>
+            <td class="hidden xl:table-cell px-2 py-2 text-right tabular-nums">{{ r.turnover ?? '--' }}</td>
+            <td class="hidden xl:table-cell px-2 py-2 text-right tabular-nums" :class="spreadClass(r.spread)">
+              {{ r.spread ?? '--' }}
+            </td>
+            <td class="px-2 py-2 text-right tabular-nums">{{ r.cont_div_years ?? '--' }}</td>
+            <td class="hidden md:table-cell px-2 py-2 text-right tabular-nums">{{ r.div_yoy ?? '--' }}</td>
+            <td class="hidden md:table-cell px-2 py-2">
+              <PositionBar :value="r.price_position" />
+            </td>
+            <td class="px-2 py-2 text-right">
+              <ScoreBadge :score="r.score_total" :detail="r.score_detail" />
+            </td>
             <td class="px-2 py-2">
               <div class="flex max-w-[180px] flex-wrap gap-1">
                 <TagChip v-for="t in r.tags" :key="t" :tag="t" />
               </div>
-            </td>
-            <td class="hidden lg:table-cell px-2 py-2 text-right tabular-nums">{{ r.close ?? '--' }}</td>
-            <td class="px-2 py-2 text-right tabular-nums">{{ r.pb ?? '--' }}</td>
-            <td class="hidden lg:table-cell px-2 py-2 text-right tabular-nums">{{ r.pe ?? '--' }}</td>
-            <td class="hidden xl:table-cell px-2 py-2 text-right tabular-nums">{{ r.turnover ?? '--' }}</td>
-            <td class="px-2 py-2 text-right tabular-nums text-terminal-red">{{ r.dividend_yield ?? '--' }}</td>
-            <td class="px-2 py-2 text-right tabular-nums">{{ r.cont_div_years ?? '--' }}</td>
-            <td class="hidden xl:table-cell px-2 py-2 text-right tabular-nums" :class="spreadClass(r.spread)">
-              {{ r.spread ?? '--' }}
-            </td>
-            <td class="hidden md:table-cell px-2 py-2 text-right tabular-nums" :class="roeClass(r.roe_3y)">
-              {{ r.roe_3y ?? '--' }}
-            </td>
-            <td class="hidden md:table-cell px-2 py-2 text-right tabular-nums">{{ r.div_yoy ?? '--' }}</td>
-            <td class="px-2 py-2 text-right">
-              <ScoreBadge :score="r.score_total" :detail="r.score_detail" />
-            </td>
-            <td class="hidden md:table-cell px-2 py-2">
-              <PositionBar :value="r.price_position" />
             </td>
           </tr>
           <tr v-if="!view.length">
