@@ -71,6 +71,37 @@ html, body {
   background: color-mix(in srgb, var(--blue) 6%, transparent);
 }
 
+/* iOS 分段控件：滑块式选中态 */
+.segmented {
+  display: inline-flex;
+  gap: 2px;
+  background: var(--panel);
+  border-radius: 9999px;
+  padding: 3px;
+}
+.segmented button {
+  border-radius: 9999px;
+  padding: 5px 14px;
+  font-size: 13px;
+  color: var(--gray);
+  white-space: nowrap;
+  transition: all 0.2s ease;
+}
+.segmented button:hover {
+  color: var(--text);
+}
+.segmented button.on {
+  background: var(--bg);
+  color: var(--text);
+  font-weight: 500;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+}
+.segmented .seg-count {
+  margin-left: 5px;
+  opacity: 0.5;
+  font-variant-numeric: tabular-nums;
+}
+
 /* 表头吸顶：数据区滚动时排名/代码/名称等标题行固定 */
 .table-sticky th {
   position: sticky;

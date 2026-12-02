@@ -1,7 +1,6 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import DisclaimerBar from '../components/DisclaimerBar.vue'
-import PoolTabs from '../components/PoolTabs.vue'
 import SnapshotTable from '../components/SnapshotTable.vue'
 import StockDrawer from '../components/StockDrawer.vue'
 import TopBar from '../components/TopBar.vue'
@@ -34,6 +33,10 @@ const posCount = (t) => {
   const base = pool.value === '全部' ? state.rows : state.rows.filter(r => r.pool === pool.value)
   return t.test ? base.filter(r => t.test(r.price_position)).length : base.length
 }
+
+const POOL_TABS = ['全部', '攒股池', '差一点·等达标', '优质公司·等好价', '未入池']
+
+const poolCount = (t) => (t === '全部' ? state.rows.length : state.rows.filter(r => r.pool === t).length)
 
 const stats = computed(() => ({
   total: state.rows.length,
@@ -80,25 +83,29 @@ onMounted(() => load())
         <span v-if="state.error" class="ml-2 text-xs opacity-70">{{ state.error }}</span>
       </p>
 
-      <!-- 筛选区：池别 + 价格位置两行切片 -->
-      <div class="mb-5 space-y-2.5">
-        <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <span class="w-16 shrink-0 text-xs text-terminal-gray">池别</span>
-          <PoolTabs v-model="pool" :rows="state.rows" />
+      <!-- 筛选区：iOS 分段控件，池别 + 价格位置两行 -->
+      <div class="card mb-5 space-y-3 p-4">
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <span class="w-16 shrink-0 text-xs font-medium text-terminal-gray">池别</span>
+          <div class="segmented">
+            <button
+              v-for="t in POOL_TABS"
+              :key="t"
+              :class="pool === t ? 'on' : ''"
+              @click="pool = t"
+            >{{ t }}<span class="seg-count">{{ poolCount(t) }}</span></button>
+          </div>
         </div>
-        <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <span class="w-16 shrink-0 text-xs text-terminal-gray">价格位置</span>
-          <button
-            v-for="t in POS_TABS"
-            :key="t.key"
-            class="rounded-full px-3.5 py-1 text-xs transition-all"
-            :class="pos === t.key
-              ? 'bg-terminal-blue font-medium text-white'
-              : 'text-terminal-gray hover:text-terminal-blue'"
-            @click="pos = t.key"
-          >
-            {{ t.key }} <span class="tabular-nums opacity-70">{{ posCount(t) }}</span>
-          </button>
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <span class="w-16 shrink-0 text-xs font-medium text-terminal-gray">价格位置</span>
+          <div class="segmented">
+            <button
+              v-for="t in POS_TABS"
+              :key="t.key"
+              :class="pos === t.key ? 'on' : ''"
+              @click="pos = t.key"
+            >{{ t.key }}<span class="seg-count">{{ posCount(t) }}</span></button>
+          </div>
         </div>
       </div>
 
