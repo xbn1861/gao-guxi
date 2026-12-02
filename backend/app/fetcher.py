@@ -121,7 +121,12 @@ def fetch_spot() -> pd.DataFrame:
 
 def _hist_east(symbol: str, start: str, end: str, adjust: str) -> pd.DataFrame:
     import akshare as ak
-    return _retry(ak.stock_zh_a_hist, symbol=symbol, period="daily",
+    # 新版 akshare（1.20.46+）已将 stock_zh_a_hist 更名为 stock_zh_a_hist_em，
+    # 旧版无 _em 接口：按版本取用，避免改名后每次调用抛错空转重试浪费时间。
+    fn = getattr(ak, "stock_zh_a_hist_em", None) or getattr(ak, "stock_zh_a_hist", None)
+    if fn is None:
+        raise RuntimeError("akshare 无个股日K接口")
+    return _retry(fn, symbol=symbol, period="daily",
                   start_date=start, end_date=end, adjust=adjust)
 
 

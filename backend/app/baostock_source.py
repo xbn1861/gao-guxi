@@ -204,6 +204,17 @@ def dividend(symbol: str, year_window: Optional[int] = None) -> Optional[pd.Data
                  "dividCashPsBeforeTax": "每股股利(税前)"})
 
 
+def _norm_date(d: str) -> str:
+    """'20250601' → '2025-06-01'；已是 YYYY-MM-DD 则原样返回。
+
+    baostock 接口只认 YYYY-MM-DD，调用方（snapshot 位置% 窗口）传 8 位格式。
+    """
+    d = str(d).strip()
+    if len(d) == 8 and d.isdigit():
+        return f"{d[:4]}-{d[4:6]}-{d[6:8]}"
+    return d
+
+
 def history(symbol: str, start: str, end: str) -> Optional[pd.DataFrame]:
     """日K（前复权，备用源）：输出 日期/最高/最低/收盘，对齐 price_position。"""
     bs = _api()
@@ -212,8 +223,8 @@ def history(symbol: str, start: str, end: str) -> Optional[pd.DataFrame]:
     try:
         df = _get_data(bs.query_history_k_data_plus(
             to_bs_code(symbol), "date,high,low,close",
-            start_date=start, end_date=end, frequency="d",
-            adjustflag="2"))   # adjustflag: 1后复权 2前复权 3不复权
+            start_date=_norm_date(start), end_date=_norm_date(end),
+            frequency="d", adjustflag="2"))   # 1后复权 2前复权 3不复权
     except Exception as e:
         log.debug("baostock history %s 失败: %s", symbol, e)
         return pd.DataFrame()
