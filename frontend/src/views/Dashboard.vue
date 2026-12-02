@@ -47,9 +47,14 @@ onMounted(() => load())
         >
           A股高股息监测
         </h1>
-        <p class="mx-auto mt-3 max-w-xl text-lg text-terminal-gray">
-          攒股收息 · 每日更新 · 逐股体检
-        </p>
+        <!-- 副标题：三个胶囊短语，与大标题形成层次 -->
+        <div class="mt-5 flex flex-wrap items-center justify-center gap-3">
+          <span
+            v-for="t in ['攒股收息', '每日更新', '逐股体检']"
+            :key="t"
+            class="rounded-full bg-terminal-panel px-4 py-1.5 text-sm font-medium tracking-wide text-terminal-gray"
+          >{{ t }}</span>
+        </div>
       </section>
 
       <p v-if="fetchFailed" class="mb-4 rounded-2xl border border-terminal-red px-4 py-3 text-sm text-terminal-red">
