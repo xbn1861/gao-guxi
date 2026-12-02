@@ -1,11 +1,12 @@
 name: 每日数据更新
 
-# 纯静态架构：拉取实时数据 → 打分 → 生成 frontend/public/data.json → 提交推送。
+# 纯静态架构：交易日收盘后拉取实时数据 → 打分 → 生成 frontend/public/data.json → 提交推送。
 # 托管平台（Vercel/Netlify/GitHub Pages）检测到 push 后自动重新部署。
 
 on:
   schedule:
-    # 北京时间每周一至周五 18:00 = UTC 10:00（GitHub Actions 以 UTC 计时）
+    # 北京时间每周一至周五 18:00 = UTC 10:00（GitHub Actions 以 UTC 计时）。
+    # 法定节假日由下方「交易日判断」步骤用交易日历过滤。
     - cron: '0 10 * * 1-5'
   workflow_dispatch: {}   # Actions 页面手动触发按钮
 
@@ -34,10 +35,35 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r backend/requirements.txt
 
+      # GitHub cron 只认星期几，不认识中国法定节假日。
+      # 这里用 AkShare 交易日历判断；日历接口失败时保守按交易日处理（宁可多跑不漏跑）。
+      - name: 交易日判断
+        id: trade_day
+        run: |
+          result=$(python - <<'PY'
+          from datetime import date
+          try:
+              import akshare as ak
+              cal = ak.tool_trade_date_hist_sina()
+              today = date.today().isoformat()
+              dates = {str(d)[:10] for d in cal["trade_date"]}
+              if today[:4] not in {d[:4] for d in dates}:
+                  print("true")   # 日历尚未覆盖今年（次年历未发布）→ 保守照常运行
+              else:
+                  print("true" if today in dates else "false")
+          except Exception:
+              print("true")
+          PY
+          )
+          echo "is_trade_day=$result" >> "$GITHUB_OUTPUT"
+          echo "今日是否交易日: $result"
+
       - name: 生成 data.json
+        if: steps.trade_day.outputs.is_trade_day == 'true'
         run: python build_static.py
 
       - name: 提交并推送
+        if: steps.trade_day.outputs.is_trade_day == 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

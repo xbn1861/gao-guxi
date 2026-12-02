@@ -130,7 +130,9 @@ def build_snapshot(trade_day: date = None, save: bool = True) -> pd.DataFrame:
         if alerts:
             log.warning("警报 %s %s: %s", m.symbol, m.name, alerts)
 
-    df = pd.DataFrame(rows).sort_values("score_total", ascending=False)
+    df = pd.DataFrame(rows)
+    if not df.empty:
+        df = df.sort_values("score_total", ascending=False)
     if save:
         save_snapshot(df)
         cache_snapshot(df)

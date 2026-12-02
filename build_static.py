@@ -114,17 +114,19 @@ def main() -> None:
 
     now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     try:
-        from app.fetcher import fetch_10y_yield
         from app.params import bonus_max, load_params
         from app.snapshot import build_snapshot
 
         params = load_params(refresh=True)
-        teny = fetch_10y_yield(params.get("display", {}).get("teny_fallback", 2.0))
         if args.demo:
+            # demo 模式：完全离线，10Y 国债收益率用兜底值，不发起任何网络请求
             from seed_demo import demo_snapshot_rows
+            teny = float(params.get("display", {}).get("teny_fallback", 2.0))
             raw = demo_snapshot_rows(params, teny)
             raw.sort(key=lambda x: x["score_total"], reverse=True)
         else:
+            from app.fetcher import fetch_10y_yield
+            teny = fetch_10y_yield(params.get("display", {}).get("teny_fallback", 2.0))
             raw = build_snapshot(save=False).to_dict("records")
 
         data = {
