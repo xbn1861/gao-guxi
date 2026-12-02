@@ -4,6 +4,8 @@
 
 **纯静态架构**：无后端服务、无数据库运维、无消息推送、无人工复核。
 每天由 GitHub Actions 自动拉取数据并生成 `frontend/public/data.json`，托管平台自动重新部署。
+慢变数据（财务/分红/现金流）带日期缓存增量更新（TTL 5 天，`backend/cache/` 随仓库持久化），
+只有行情与日K 类每天重拉。
 
 ```
 数据源(AkShare 东财/新浪/同花顺主链 → baostock → Tushare 预留) → GitHub Actions(每交易日 18:00) → data.json → Vercel / Netlify / GitHub Pages
@@ -32,8 +34,10 @@
 ├── .github/workflows/
 │   └── daily_update.yml           # ⭐ 每交易日 18:00 自动更新 data.json
 ├── backend/app/                   # 计算引擎（fetcher/cleaner/scoring/classifier）
-│   ├── strategy_params.json       # 全部策略参数：门槛/权重/黑名单/防陷阱因子
+│   ├── strategy_params.json       # 全部策略参数：门槛/权重/黑名单/防陷阱因子/缓存TTL
+│   ├── cache.py                   # ⭐ 带日期的本地缓存层（慢变数据增量更新）
 │   └── snapshot.py                # 每日一表主流程（被 build_static 调用）
+├── backend/cache/                 # 数据缓存（随仓库提交，Actions 跨运行持久）
 ├── frontend/                      # Vue3 + Vite + TailwindCSS 纯静态前端
 │   ├── public/data.json           # ⭐ 每日自动生成的数据（构建时打进 dist）
 │   └── src/                       # 组件/数据层（fetch('/data.json')）

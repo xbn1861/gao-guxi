@@ -11,7 +11,7 @@ from datetime import date
 
 import pandas as pd
 
-from . import classifier, cleaner, fetcher, scoring
+from . import cache, classifier, cleaner, fetcher, scoring
 from .models import DailySnapshot, SessionLocal
 from .params import load_params
 
@@ -19,31 +19,45 @@ log = logging.getLogger(__name__)
 
 
 def build_metrics(r: pd.Series, now: pd.Timestamp, params: dict) -> scoring.Metrics:
-    """对单只候选股多源拉取并组装 Metrics（缺失降级，不报错）。"""
+    """对单只候选股多源拉取并组装 Metrics（缺失降级，不报错）。
+
+    慢变数据（分红/财务/现金流）走带 TTL 的本地缓存（增量更新）；
+    日K 类（PB 历史/位置%）仅当日缓存，收盘价每天变。
+    """
     symbol = str(r["symbol"]).zfill(6)
     price = float(r["close"]) if pd.notna(r["close"]) else 0.0
 
-    # 多源：分红、财务、现金流（净现比/FCF覆盖的数据来源）
-    div_df, _ = fetcher.fetch_dividend(symbol)
-    fin_df, _ = fetcher.fetch_financial(symbol)
-    cash_df, _ = fetcher.fetch_cashflow(symbol)
+    ttl_f = params.get("cache", {}).get("fundamental_ttl_days", 5)
+    ttl_p = params.get("cache", {}).get("price_ttl_days", 0)
+
+    # 多源：分红、财务、现金流（净现比/FCF覆盖的数据来源）——带 TTL 缓存
+    div_df = cache.get_df("dividend", symbol,
+                          lambda: fetcher.fetch_dividend(symbol)[0], ttl_f)
+    fin_df = cache.get_df("financial", symbol,
+                          lambda: fetcher.fetch_financial(symbol)[0], ttl_f)
+    cash_df = cache.get_df("cashflow", symbol,
+                           lambda: fetcher.fetch_cashflow(symbol)[0], ttl_f)
     div = cleaner.dividend_metrics(div_df, price, now,
                                    window_years=params.get("vetoes", {})
                                    .get("div_gap", {}).get("window_years", 5))
     ratios = cleaner.financial_ratios(fin_df)
     ocf_to_np, fcf_cover = cleaner.cashflow_metrics(cash_df)
 
-    # 估值历史 → PB 分位（防价值陷阱）
-    pb_hist, _ = fetcher.fetch_pb_history(symbol)
+    # 估值历史 → PB 分位（防价值陷阱）——当日缓存（收盘价每天变）
+    pb_hist = cache.get_df("pb_hist", symbol,
+                           lambda: fetcher.fetch_pb_history(symbol)[0], ttl_p)
     pb_val = float(r["pb"]) if pd.notna(r["pb"]) else None
     pct_rule = params.get("pb_percentile", {})
     pb_pct = cleaner.pb_percentile(pb_hist, pb_val,
                                    window_years=pct_rule.get("window_years", 5))
 
-    # 位置%：多源失败 → None
+    # 位置%：多源失败 → None——当日缓存
     try:
-        hist = fetcher.fetch_hist(symbol, (now - pd.Timedelta(days=400)).strftime("%Y%m%d"),
-                                  now.strftime("%Y%m%d"))
+        hist = cache.get_df("kline", symbol,
+                            lambda: fetcher.fetch_hist(
+                                symbol,
+                                (now - pd.Timedelta(days=400)).strftime("%Y%m%d"),
+                                now.strftime("%Y%m%d")), ttl_p)
         pos = cleaner.price_position(hist)
     except Exception:
         pos = None

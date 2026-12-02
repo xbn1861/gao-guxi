@@ -79,7 +79,8 @@ def _normalize_div(df: pd.DataFrame) -> Optional[pd.DataFrame]:
     out = out[out["per_share"] > 0]           # NaN 与零值剔除
     if "进度" in df.columns:                   # 只统计已实施分红，避免预案重复计入
         implemented = df["进度"].astype(str).str.contains("实施")
-        out = out[implemented.values]
+        # 掩码按 out 的行索引对齐（out 已被 dropna 过滤，直接用 df 掩码会长度不匹配）
+        out = out[implemented.reindex(out.index).fillna(False)]
     out["fy"] = out["report"].map(_fy_of)
     return out.dropna(subset=["fy"])
 

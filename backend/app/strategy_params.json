@@ -1,70 +1,421 @@
 {
-  "version": "2.1",
-  "description": "攒股收息策略参数：所有门槛/权重/阈值集中于此，修改后无需改代码，重跑即生效",
-
-  "gates": [
-    {"key": "pb", "label": "PB≤1", "field": "pb", "op": "<=", "value": 1.0},
-    {"key": "pe", "label": "PE≤15", "field": "pe", "op": "between", "value": [0.0001, 15.0]},
-    {"key": "turnover", "label": "换手≤1%", "field": "turnover", "op": "<=", "value": 1.0},
-    {"key": "div_yield", "label": "股息≥5%", "field": "dividend_yield", "op": ">=", "value": 5.0}
-  ],
-
-  "bonus": [
-    {"key": "dividend_yield", "label": "股息", "field": "dividend_yield", "type": "tiers", "direction": "higher",
-     "tiers": [[6.0, 16], [5.5, 13], [5.0, 10]]},
-    {"key": "div_growth", "label": "分红增长", "field": "div_yoy", "type": "tiers", "direction": "higher",
-     "tiers": [[30, 16], [15, 12], [5, 8], [0.01, 4]]},
-    {"key": "payout_ratio", "label": "分红率", "field": "payout_ratio", "type": "tiers", "direction": "higher",
-     "tiers": [[90, 2], [70, 4], [30, 6], [0, 3]]},
-    {"key": "roe_3y", "label": "ROE三年", "field": "roe_3y", "type": "tiers", "direction": "higher",
-     "tiers": [[15, 11], [12, 9], [10, 6], [0, 3]]},
-    {"key": "fcf_cover", "label": "FCF覆盖", "field": "fcf_cover", "type": "tiers", "direction": "higher",
-     "tiers": [[1.2, 6], [1.0, 4]]},
-    {"key": "ocf_to_np", "label": "净现比", "field": "ocf_to_np", "type": "tiers", "direction": "higher",
-     "tiers": [[1.0, 6], [0.8, 4], [0, 2]]},
-    {"key": "pb", "label": "PB", "field": "pb", "type": "tiers", "direction": "lower",
-     "min_value": 0.0, "tiers": [[0.5, 9], [0.7, 7], [1.0, 5], [100000, 2]]},
-    {"key": "pe", "label": "PE", "field": "pe", "type": "tiers", "direction": "lower",
-     "min_value": 0.0001, "tiers": [[5, 7], [8, 6], [12, 5], [15, 4], [100000, 1]]},
-    {"key": "turnover", "label": "换手", "field": "turnover", "type": "tiers", "direction": "lower",
-     "tiers": [[0.3, 4], [0.6, 3], [1.0, 2], [100000, 0]]},
-    {"key": "csoe", "label": "央企国企", "field": "is_csoe", "type": "bool", "points": 9},
-    {"key": "industry", "label": "行业", "field": "industry", "type": "set", "default": 5,
-     "map": {"银行": 10, "保险": 10, "电力": 10, "公路铁路": 10, "港口航运": 10, "石油石化": 10,
-             "煤炭开采加工": 10, "通信服务": 10, "公用事业": 10, "燃气": 10, "交通运输": 10, "化学制品": 10}},
-    {"key": "buy_point", "label": "买点", "field": "price_position", "type": "tiers", "direction": "lower",
-     "tiers": [[30, 5], [50, 3], [100000, 0]]}
-  ],
-
-  "deductions": [
-    {"label": "区域银行", "field": "is_regional_bank", "op": "==", "value": true, "points": -8},
-    {"label": "减息", "field": "div_yoy", "op": "<=", "value": -30, "points": -6},
-    {"label": "杠杆高", "field": "debt_ratio", "op": ">", "value": 75, "unless": "is_bank", "points": -4},
-    {"label": "盈降", "field": "np_yoy", "op": "<", "value": 0, "points": -4},
-    {"label": "零增长", "field": "div_yoy", "op": "<=", "value": 0, "points": -6},
-    {"label": "分红断档", "field": "div_gap_count", "op": ">=", "value": 1, "points": -10}
-  ],
-
-  "vetoes": {
-    "industry_blacklist": ["房地产开发", "房地产服务", "房地产经纪服务", "教育", "游戏",
-                            "纺织服装", "服装家纺", "造纸", "化学纤维", "一般零售"],
-    "fake_high_yield": {"div_yield_min": 15.0, "pe_min": 60.0, "tag": "异常高息", "alert": true},
-    "no_recent_dividend": {"exclude": true},
-    "div_gap": {"window_years": 5, "deduct_per_gap": 10, "exclude_from_pool": false}
+ "version": "2.2",
+ "description": "攒股收息策略参数：所有门槛/权重/阈值集中于此，修改后无需改代码，重跑即生效；cache 段为数据缓存 TTL（天）",
+ "gates": [
+  {
+   "key": "pb",
+   "label": "PB≤1",
+   "field": "pb",
+   "op": "<=",
+   "value": 1.0
   },
-
-  "prefilter": {"pb_max": 1.3, "pe_max": 25.0, "turnover_max": 1.5, "skip_st": true},
-
-  "fetcher": {"symbol_interval": 0.3,
-              "bs_fin_year_window": 5, "bs_div_year_window": 6, "bs_cf_year_window": 3},
-
-  "cashflow_quality": {"min_ocf_to_np": 0.8, "tag": "现金流恶化", "deduct": 0, "exempt_banks": false},
-  "pb_percentile": {"window_years": 5, "low_pct": 0.10, "points": 5, "label": "PB历史低位"},
-
-  "pools": {
-    "quality": {"pb_min": 1.0, "pe_max": 25.0, "debt_max": 35.0, "np_yoy_min": 0.0}
+  {
+   "key": "pe",
+   "label": "PE≤15",
+   "field": "pe",
+   "op": "between",
+   "value": [
+    0.0001,
+    15.0
+   ]
   },
-
-  "position": {"batch": 40.0, "wait": 90.0},
-  "display": {"roe_gold": 10.0, "roe_green": 15.0, "teny_fallback": 2.0}
+  {
+   "key": "turnover",
+   "label": "换手≤1%",
+   "field": "turnover",
+   "op": "<=",
+   "value": 1.0
+  },
+  {
+   "key": "div_yield",
+   "label": "股息≥5%",
+   "field": "dividend_yield",
+   "op": ">=",
+   "value": 5.0
+  }
+ ],
+ "bonus": [
+  {
+   "key": "dividend_yield",
+   "label": "股息",
+   "field": "dividend_yield",
+   "type": "tiers",
+   "direction": "higher",
+   "tiers": [
+    [
+     6.0,
+     16
+    ],
+    [
+     5.5,
+     13
+    ],
+    [
+     5.0,
+     10
+    ]
+   ]
+  },
+  {
+   "key": "div_growth",
+   "label": "分红增长",
+   "field": "div_yoy",
+   "type": "tiers",
+   "direction": "higher",
+   "tiers": [
+    [
+     30,
+     16
+    ],
+    [
+     15,
+     12
+    ],
+    [
+     5,
+     8
+    ],
+    [
+     0.01,
+     4
+    ]
+   ]
+  },
+  {
+   "key": "payout_ratio",
+   "label": "分红率",
+   "field": "payout_ratio",
+   "type": "tiers",
+   "direction": "higher",
+   "tiers": [
+    [
+     90,
+     2
+    ],
+    [
+     70,
+     4
+    ],
+    [
+     30,
+     6
+    ],
+    [
+     0,
+     3
+    ]
+   ]
+  },
+  {
+   "key": "roe_3y",
+   "label": "ROE三年",
+   "field": "roe_3y",
+   "type": "tiers",
+   "direction": "higher",
+   "tiers": [
+    [
+     15,
+     11
+    ],
+    [
+     12,
+     9
+    ],
+    [
+     10,
+     6
+    ],
+    [
+     0,
+     3
+    ]
+   ]
+  },
+  {
+   "key": "fcf_cover",
+   "label": "FCF覆盖",
+   "field": "fcf_cover",
+   "type": "tiers",
+   "direction": "higher",
+   "tiers": [
+    [
+     1.2,
+     6
+    ],
+    [
+     1.0,
+     4
+    ]
+   ]
+  },
+  {
+   "key": "ocf_to_np",
+   "label": "净现比",
+   "field": "ocf_to_np",
+   "type": "tiers",
+   "direction": "higher",
+   "tiers": [
+    [
+     1.0,
+     6
+    ],
+    [
+     0.8,
+     4
+    ],
+    [
+     0,
+     2
+    ]
+   ]
+  },
+  {
+   "key": "pb",
+   "label": "PB",
+   "field": "pb",
+   "type": "tiers",
+   "direction": "lower",
+   "min_value": 0.0,
+   "tiers": [
+    [
+     0.5,
+     9
+    ],
+    [
+     0.7,
+     7
+    ],
+    [
+     1.0,
+     5
+    ],
+    [
+     100000,
+     2
+    ]
+   ]
+  },
+  {
+   "key": "pe",
+   "label": "PE",
+   "field": "pe",
+   "type": "tiers",
+   "direction": "lower",
+   "min_value": 0.0001,
+   "tiers": [
+    [
+     5,
+     7
+    ],
+    [
+     8,
+     6
+    ],
+    [
+     12,
+     5
+    ],
+    [
+     15,
+     4
+    ],
+    [
+     100000,
+     1
+    ]
+   ]
+  },
+  {
+   "key": "turnover",
+   "label": "换手",
+   "field": "turnover",
+   "type": "tiers",
+   "direction": "lower",
+   "tiers": [
+    [
+     0.3,
+     4
+    ],
+    [
+     0.6,
+     3
+    ],
+    [
+     1.0,
+     2
+    ],
+    [
+     100000,
+     0
+    ]
+   ]
+  },
+  {
+   "key": "csoe",
+   "label": "央企国企",
+   "field": "is_csoe",
+   "type": "bool",
+   "points": 9
+  },
+  {
+   "key": "industry",
+   "label": "行业",
+   "field": "industry",
+   "type": "set",
+   "default": 5,
+   "map": {
+    "银行": 10,
+    "保险": 10,
+    "电力": 10,
+    "公路铁路": 10,
+    "港口航运": 10,
+    "石油石化": 10,
+    "煤炭开采加工": 10,
+    "通信服务": 10,
+    "公用事业": 10,
+    "燃气": 10,
+    "交通运输": 10,
+    "化学制品": 10
+   }
+  },
+  {
+   "key": "buy_point",
+   "label": "买点",
+   "field": "price_position",
+   "type": "tiers",
+   "direction": "lower",
+   "tiers": [
+    [
+     30,
+     5
+    ],
+    [
+     50,
+     3
+    ],
+    [
+     100000,
+     0
+    ]
+   ]
+  }
+ ],
+ "deductions": [
+  {
+   "label": "区域银行",
+   "field": "is_regional_bank",
+   "op": "==",
+   "value": true,
+   "points": -8
+  },
+  {
+   "label": "减息",
+   "field": "div_yoy",
+   "op": "<=",
+   "value": -30,
+   "points": -6
+  },
+  {
+   "label": "杠杆高",
+   "field": "debt_ratio",
+   "op": ">",
+   "value": 75,
+   "unless": "is_bank",
+   "points": -4
+  },
+  {
+   "label": "盈降",
+   "field": "np_yoy",
+   "op": "<",
+   "value": 0,
+   "points": -4
+  },
+  {
+   "label": "零增长",
+   "field": "div_yoy",
+   "op": "<=",
+   "value": 0,
+   "points": -6
+  },
+  {
+   "label": "分红断档",
+   "field": "div_gap_count",
+   "op": ">=",
+   "value": 1,
+   "points": -10
+  }
+ ],
+ "vetoes": {
+  "industry_blacklist": [
+   "房地产开发",
+   "房地产服务",
+   "房地产经纪服务",
+   "教育",
+   "游戏",
+   "纺织服装",
+   "服装家纺",
+   "造纸",
+   "化学纤维",
+   "一般零售"
+  ],
+  "fake_high_yield": {
+   "div_yield_min": 15.0,
+   "pe_min": 60.0,
+   "tag": "异常高息",
+   "alert": true
+  },
+  "no_recent_dividend": {
+   "exclude": true
+  },
+  "div_gap": {
+   "window_years": 5,
+   "deduct_per_gap": 10,
+   "exclude_from_pool": false
+  }
+ },
+ "prefilter": {
+  "pb_max": 1.3,
+  "pe_max": 25.0,
+  "turnover_max": 1.5,
+  "skip_st": true
+ },
+ "fetcher": {
+  "symbol_interval": 0.3,
+  "bs_fin_year_window": 5,
+  "bs_div_year_window": 6,
+  "bs_cf_year_window": 3
+ },
+ "cashflow_quality": {
+  "min_ocf_to_np": 0.8,
+  "tag": "现金流恶化",
+  "deduct": 0,
+  "exempt_banks": false
+ },
+ "pb_percentile": {
+  "window_years": 5,
+  "low_pct": 0.1,
+  "points": 5,
+  "label": "PB历史低位"
+ },
+ "pools": {
+  "quality": {
+   "pb_min": 1.0,
+   "pe_max": 25.0,
+   "debt_max": 35.0,
+   "np_yoy_min": 0.0
+  }
+ },
+ "position": {
+  "batch": 40.0,
+  "wait": 90.0
+ },
+ "display": {
+  "roe_gold": 10.0,
+  "roe_green": 15.0,
+  "teny_fallback": 2.0
+ },
+ "cache": {
+  "fundamental_ttl_days": 5,
+  "price_ttl_days": 0
+ }
 }
