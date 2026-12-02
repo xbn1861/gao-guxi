@@ -133,6 +133,7 @@ def build_snapshot(trade_day: date = None, save: bool = True) -> pd.DataFrame:
             "trade_date": trade_day or date.today(), "symbol": m.symbol, "name": m.name,
             "industry": m.industry, "close": m.close, "pb": m.pb, "pe": m.pe,
             "turnover": m.turnover, "dividend_yield": m.dividend_yield, "spread": spread,
+            "ocf_to_np": m.ocf_to_np,
             "price_position": m.price_position, "roe_3y": m.roe_3y,
             "debt_ratio": m.debt_ratio, "div_yoy": m.div_yoy, "np_yoy": m.np_yoy,
             "payout_ratio": m.payout_ratio, "pb_percentile": m.pb_percentile,

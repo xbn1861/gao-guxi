@@ -79,6 +79,7 @@ def row_to_dict(r: dict) -> dict:
         "turnover": _clean(r.get("turnover")),
         "dividend_yield": _clean(r.get("dividend_yield")),
         "spread": _clean(r.get("spread")),
+        "ocf_to_np": _clean(r.get("ocf_to_np")),
         "price_position": _clean(r.get("price_position")),
         "roe_3y": _clean(r.get("roe_3y")),
         "debt_ratio": _clean(r.get("debt_ratio")),
