@@ -8,7 +8,7 @@ const props = defineProps({
 const emit = defineEmits(['update:modelValue'])
 
 const TABS = [
-  { key: '全部', color: 'text-gray-200' },
+  { key: '全部', color: 'text-terminal-gray' },
   { key: '攒股池', color: 'text-terminal-red' },
   { key: '差一点·等达标', color: 'text-terminal-orange' },
   { key: '优质公司·等好价', color: 'text-terminal-gold' },
@@ -31,7 +31,7 @@ const counts = computed(() => {
       :class="[
         modelValue === t.key
           ? 'border-terminal-blue bg-terminal-blue/10 ' + t.color
-          : 'border-terminal-line text-terminal-gray hover:border-terminal-blue hover:text-gray-200',
+          : 'border-terminal-line text-terminal-gray hover:border-terminal-blue hover:text-terminal-gray',
       ]"
       @click="emit('update:modelValue', t.key)"
     >

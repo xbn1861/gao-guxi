@@ -28,7 +28,7 @@ onMounted(() => load())
 </script>
 
 <template>
-  <div class="flex min-h-screen flex-col bg-terminal-bg text-gray-200">
+  <div class="flex min-h-screen flex-col bg-terminal-bg text-terminal-gray">
     <TopBar
       :date="state.date"
       :teny="state.teny"

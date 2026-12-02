@@ -19,20 +19,20 @@ const emit = defineEmits(['refresh'])
 
       <div class="text-sm text-terminal-gray">
         数据更新于
-        <span class="text-gray-200">{{ date || '--' }}</span>
+        <span class="text-terminal-gray">{{ date || '--' }}</span>
       </div>
 
       <div v-if="teny !== null" class="text-sm text-terminal-gray">
-        10Y国债 <span class="tabular-nums text-gray-200">{{ teny }}%</span>
+        10Y国债 <span class="tabular-nums text-terminal-gray">{{ teny }}%</span>
       </div>
 
       <div class="text-sm text-terminal-gray">
         入池 <span class="tabular-nums text-terminal-red">{{ stats.zangu ?? 0 }}</span>
-        / 候选 <span class="tabular-nums text-gray-200">{{ stats.total ?? 0 }}</span>
+        / 候选 <span class="tabular-nums text-terminal-gray">{{ stats.total ?? 0 }}</span>
       </div>
 
       <button
-        class="ml-auto rounded border border-terminal-line px-3 py-1 text-sm text-gray-300 transition-colors hover:border-terminal-blue hover:text-terminal-blue disabled:opacity-50"
+        class="ml-auto rounded border border-terminal-line px-3 py-1 text-sm text-terminal-gray transition-colors hover:border-terminal-blue hover:text-terminal-blue disabled:opacity-50"
         :disabled="loading"
         @click="emit('refresh')"
       >

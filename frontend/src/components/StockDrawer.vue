@@ -106,7 +106,7 @@ const details = computed(() => {
       <section class="rounded border border-terminal-line bg-terminal-panel p-3">
         <h3 class="mb-2 flex items-center justify-between text-sm font-medium text-terminal-gray">
           <span>打分明细</span>
-          <span class="text-gray-200">
+          <span class="text-terminal-gray">
             总分 <span class="text-terminal-red tabular-nums">{{ details.total }}</span>
             <span class="text-xs"> / {{ details.bonusMax }}</span>
           </span>

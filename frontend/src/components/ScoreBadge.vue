@@ -23,7 +23,7 @@ defineProps({
         :key="label"
         class="flex justify-between py-px text-xs"
       >
-        <span class="text-gray-300">{{ label }}</span>
+        <span class="text-terminal-gray">{{ label }}</span>
         <span class="tabular-nums text-terminal-green">+{{ pts }}</span>
       </div>
       <div
@@ -31,7 +31,7 @@ defineProps({
         :key="label"
         class="flex justify-between py-px text-xs"
       >
-        <span class="text-gray-300">{{ label }}</span>
+        <span class="text-terminal-gray">{{ label }}</span>
         <span class="tabular-nums text-terminal-red">{{ pts }}</span>
       </div>
     </div>
