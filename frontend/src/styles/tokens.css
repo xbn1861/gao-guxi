@@ -1,0 +1,20 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* docs/03-前端UI设计规范.md §2 色彩 token（CSS 变量备份，组件用 tailwind 类） */
+:root {
+  --bg: #0D1117;
+  --panel: #161B22;
+  --line: #30363D;
+  --red: #F85149;    /* 达标/上涨/高危/攒股池 */
+  --green: #3FB950;  /* ROE≥15%/下跌/低位 */
+  --gold: #D29922;   /* ROE≥10%/优质 */
+  --gray: #8B949E;   /* 未达标/中性/未入池 */
+  --orange: #F0883E; /* 区域银行/橙杠 */
+  --blue: #58A6FF;   /* 悬浮/链接/选中 */
+}
+
+html, body {
+  background: var(--bg);
+}
