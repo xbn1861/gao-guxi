@@ -141,7 +141,19 @@ def main() -> None:
             "rows": [row_to_dict(r) for r in raw],
         }
         logging.info("共 %d 行候选", len(data["rows"]))
-    except Exception as e:  # 容错：不崩溃，输出错误状态
+    except Exception as e:  # 容错：不崩溃
+        logging.error("生成失败: %s", e)
+        # 限流/接口故障兜底：仓库已有完好 data.json 时原样保留，页面继续展示既有数据
+        if OUT.exists():
+            try:
+                prev = json.loads(OUT.read_text(encoding="utf-8"))
+                if prev.get("status") == "ok" and prev.get("rows"):
+                    logging.warning("接口失败，保留仓库既有 data.json（%d 行）供页面展示",
+                                    len(prev["rows"]))
+                    print(f"✅ 接口失败，保留仓库既有 data.json（{len(prev['rows'])} 行）")
+                    return
+            except Exception:
+                pass
         data = {
             "status": "error",
             "date": str(date.today()),
