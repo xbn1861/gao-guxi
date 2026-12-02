@@ -38,13 +38,25 @@ def _retry(fn: Callable, n: int = 3, wait: int = 2, **kw):
             time.sleep(wait * (i + 1))
 
 
-def _try_sources(providers: List[Tuple[str, Callable]], symbol: str
-                 ) -> Tuple[Optional[pd.DataFrame], Optional[str]]:
-    """源链逐源尝试：返回 (df, 源名) 或 (None, None)。"""
+def _try_sources(providers: List[Tuple[str, Callable]], symbol: str,
+                 kind: str = "") -> Tuple[Optional[pd.DataFrame], Optional[str]]:
+    """源链逐源尝试：返回 (df, 源名) 或 (None, None)。
+
+    每个源的返回先过 validator 校验（列完整性），不合格继续下一源——
+    防止返回结构不齐的源堵住后面的好源（12-03 实测：新浪「日期」列不叫
+    「报告期」会被缓存层拒收，但非空 df 会堵住同花顺/baostock）。
+    """
+    from . import validator   # 延迟导入：validator 反向依赖本模块的列别名常量
     for name, fn in providers:
         try:
             df = fn(symbol)
             if df is not None and not df.empty:
+                if kind:
+                    ok, issues = validator.validate_df(kind, df)
+                    if not ok:
+                        log.warning("数据源[%s] %s 校验不合格(%s)，换下一源: %s",
+                                    name, symbol, "; ".join(issues), symbol)
+                        continue
                 return df, name
         except Exception as e:
             log.warning("数据源[%s] %s 失败: %s", name, symbol, e)
@@ -140,7 +152,7 @@ def fetch_hist(symbol: str, start: str, end: str, adjust: str = "qfq") -> pd.Dat
     """个股日K历史（前复权，东财→baostock），用于位置% 计算。start/end: '20251201'。"""
     df, _ = _try_sources([("东财", lambda s: _hist_east(s, start, end, adjust)),
                           ("baostock", lambda s: _hist_baostock(s, start, end, adjust))],
-                         symbol)
+                         symbol, kind="kline")
     if df is None:
         raise RuntimeError(f"日K历史全源失败: {symbol}")
     return df
@@ -165,7 +177,7 @@ def fetch_dividend(symbol: str) -> Tuple[Optional[pd.DataFrame], Optional[str]]:
     只看非空不看列名，新浪在前会堵住东财（12-02 实测）。
     """
     return _try_sources([("东财", _div_east), ("baostock", _div_baostock),
-                         ("Tushare", _tushare_div)], symbol)
+                         ("Tushare", _tushare_div)], symbol, kind="dividend")
 
 
 def _tushare_div(symbol: str):
@@ -194,7 +206,7 @@ def fetch_financial(symbol: str) -> Tuple[Optional[pd.DataFrame], Optional[str]]
     """财务指标（ROE/资产负债率/净利润增速），多源容错。"""
     return _try_sources([("新浪", _fin_sina), ("同花顺", _fin_ths),
                          ("baostock", _fin_baostock),
-                         ("Tushare", _tushare_fin)], symbol)
+                         ("Tushare", _tushare_fin)], symbol, kind="financial")
 
 
 def _tushare_fin(symbol: str):
@@ -233,7 +245,7 @@ def _cf_tushare(symbol: str):
 def fetch_cashflow(symbol: str) -> Tuple[Optional[pd.DataFrame], Optional[str]]:
     """现金流量表，多源容错，用于净现比与 FCF 覆盖倍数。"""
     return _try_sources([("东财", _cf_east), ("baostock", _cf_baostock),
-                         ("Tushare", _cf_tushare)], symbol)
+                         ("Tushare", _cf_tushare)], symbol, kind="cashflow")
 
 
 def _cf_baostock(symbol: str):
@@ -268,7 +280,7 @@ def fetch_pb_history(symbol: str) -> Tuple[Optional[pd.DataFrame], Optional[str]
     if hasattr(ak, "stock_a_indicator_lg"):
         sources.append(("乐咕乐股", lambda s: _pb_hist_lg(s)))
     sources.append(("baostock", lambda s: _pb_hist_baostock(s)))
-    return _try_sources(sources, symbol)
+    return _try_sources(sources, symbol, kind="pb_hist")
 
 
 # ---------- 宏观 ----------

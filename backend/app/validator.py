@@ -36,7 +36,11 @@ def _aliases(kind: str) -> dict:
 
 
 def _has_col(df: pd.DataFrame, aliases: list) -> bool:
-    return any(a in df.columns for a in aliases)
+    """列名探测：别名精确匹配优先，子串匹配兜底（兼容「资产负债率(%)」等带后缀列）。"""
+    for a in aliases:
+        if a in df.columns:
+            return True
+    return any(a in str(c) for c in df.columns for a in aliases)
 
 
 def validate_df(kind: str, df: pd.DataFrame):

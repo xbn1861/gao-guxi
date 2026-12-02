@@ -1,17 +1,21 @@
 name: 每日数据更新
 
-# 纯静态架构：交易日收盘后增量更新缓存 → 打分 → 生成 frontend/public/data.json → 提交 main。
+# 方案一（2026-12-03 南哥定案）：拉数与计算分离。
+# 拉数搬回本地（local_update.sh，境内网络），本地生成 data.json + cache 后 push main；
+# 本 workflow 只在 push 时重建前端并部署 Pages，不再拉数据。
+# workflow_dispatch 保留为手动兜底（本地拉数失败时手动触发旧 build 流程）。
 # Pages 源 = 「Deploy from a branch: gh-pages / root」：本 workflow 重建前端并推送到 gh-pages 分支，
 # GitHub 检测到 gh-pages push 后自动重新部署页面（不使用 deploy-pages）。
 # 接口限流兜底：build_static.py 失败时保留仓库既有 data.json，页面继续展示既有数据。
 # 铁律：Actions 任何失败都不得污染 gh-pages 分支——数据非正常状态绝不推送。
 
 on:
-  schedule:
-    # 北京时间每周一至周五 18:00 = UTC 10:00（GitHub Actions 以 UTC 计时）。
-    # 法定节假日由下方「交易日判断」步骤用交易日历过滤。
-    - cron: '0 10 * * 1-5'
-  workflow_dispatch: {}   # Actions 页面手动触发按钮
+  push:
+    paths:
+      - 'frontend/public/data.json'
+      - 'backend/cache/**'
+      - 'frontend/**'
+  workflow_dispatch: {}   # 手动兜底：本地拉数失败时手动触发完整 build
 
 permissions:
   contents: write
@@ -22,6 +26,7 @@ concurrency:
 
 jobs:
   build:
+    if: github.event_name == 'workflow_dispatch'   # 仅手动兜底时拉数
     runs-on: ubuntu-latest
     steps:
       - name: 拉取最新代码
@@ -81,9 +86,11 @@ jobs:
   # -------------------------------------------------------------
   # 更新 gh-pages 分支：Pages 源 = 「Deploy from a branch: gh-pages / root」。
   # 用最新 data.json 重建前端并推送到 gh-pages，GitHub 自动重新部署页面。
+  # push（本地数据快照）或手动 build 成功后运行。
   # -------------------------------------------------------------
   update-pages:
     needs: build
+    if: always() && (github.event_name == 'push' || needs.build.result == 'success')
     runs-on: ubuntu-latest
     steps:
       - name: 拉取最新代码
