@@ -109,6 +109,9 @@ _tencent_last = [0.0]        # 腾讯节流锚点
 _last_reprobe = [0.0]        # 上次重探时间（全源失败后自动重探，让解禁的源回池）
 
 def _kline_baostock(sym, s, e):
+    from datetime import datetime, timedelta
+    if not s:   # 全量窗口：腾讯 501 时由 baostock 兜底，默认 400 天
+        s = (datetime.now() - timedelta(days=400)).strftime("%Y-%m-%d")
     df = baostock_source.history(sym, s, e)
     return df if df is not None and not df.empty else None
 
