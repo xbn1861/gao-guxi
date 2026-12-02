@@ -35,6 +35,8 @@ cand = spot[
 ]
 if pf.get("skip_st", True):
     cand = cand[~cand["name"].str.contains("ST")]
+# 仅沪深：6/0/3 开头（沪主板/科创板/深主板/创业板），剔除北交所(4/8/9开头)
+cand = cand[cand["symbol"].astype(str).str.zfill(6).str.match(r"^[036]")]
 
 symbols = [str(s).zfill(6) for s in cand["symbol"]]
 print(f"预筛候选 {len(symbols)} / {len(spot)} 只，开始填充缓存", flush=True)
