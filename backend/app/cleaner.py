@@ -104,7 +104,8 @@ def dividend_metrics(div_df: Optional[pd.DataFrame], price: float,
       每股分红为零/缺失的年份数（断档）。
     """
     result = {"dividend_yield": None, "div_yoy": None,
-              "div_gap_count": None, "no_recent_dividend": False}
+              "div_gap_count": None, "no_recent_dividend": False,
+              "dps": None, "fy0": None}
     if div_df is None or div_df.empty or not price:
         result["no_recent_dividend"] = True   # 无任何分红记录 → 视同近年无分红
         return result
@@ -120,6 +121,7 @@ def dividend_metrics(div_df: Optional[pd.DataFrame], price: float,
             return result
 
         cur = float(per_fy.get(fy0, 0.0))
+        result["fy0"] = fy0
         if cur <= 0:
             # 最近完整财年没分红：股息率直接归零并剔除，而不是报错
             result["dividend_yield"] = 0.0
@@ -130,7 +132,7 @@ def dividend_metrics(div_df: Optional[pd.DataFrame], price: float,
         prev = per_fy.get(fy0 - 1)
         yoy = round((cur - float(prev)) / float(prev) * 100, 2) if prev and prev > 0 else None
         result.update({"dividend_yield": round(cur / price * 100, 2),
-                       "div_yoy": yoy,
+                       "div_yoy": yoy, "dps": cur,
                        "div_gap_count": _count_gaps(per_fy, fy0, window_years)})
         return result
     except Exception:
@@ -170,6 +172,31 @@ def roe_3y_avg(fin_df: Optional[pd.DataFrame], now: pd.Timestamp) -> Optional[fl
         return None
 
 
+def eps_for_fy(fin_df: Optional[pd.DataFrame], fy: Optional[int]) -> Optional[float]:
+    """指定财年 EPS（每股收益，元）：优先该财年，其次其前最近可得年份。
+
+    baostock 源列名为「每股收益」（epsTTM 年报口径），东财源若有同名列同样适用。
+    """
+    if fin_df is None or fin_df.empty or fy is None:
+        return None
+    try:
+        eps_col = _pick_col(fin_df, ["每股收益"])
+        report_col = _pick_col(fin_df, ["报告期"])
+        if eps_col is None or report_col is None:
+            return None
+        df = fin_df.copy()
+        df["fy"] = df[report_col].map(_fy_of)
+        df[eps_col] = pd.to_numeric(df[eps_col], errors="coerce")
+        per_fy = df.groupby("fy")[eps_col].last()
+        for y in sorted([y for y in per_fy.index if y and y <= fy], reverse=True):
+            v = per_fy.get(y)
+            if v is not None and not pd.isna(v) and v > 0:
+                return float(v)
+        return None
+    except Exception:
+        return None
+
+
 def financial_ratios(fin_df: Optional[pd.DataFrame]) -> dict:
     """资产负债率与净利润同比（最近报告期，列名按别名探测）。"""
     out = {"debt_ratio": None, "np_yoy": None}
@@ -188,17 +215,17 @@ def financial_ratios(fin_df: Optional[pd.DataFrame]) -> dict:
         return out
 
 
-def cashflow_metrics(cash_df: Optional[pd.DataFrame]) -> Tuple[Optional[float], Optional[float]]:
-    """净现比与 FCF 覆盖倍数（最近报告期口径）。
+def cashflow_metrics(cash_df: Optional[pd.DataFrame]) -> Tuple[Optional[float], Optional[float], Optional[float]]:
+    """净现比、FCF 覆盖倍数与分红率（最近报告期口径）。
 
     净现比   = 经营活动现金流净额 ÷ 净利润（>80% 达标，防借钱分红）
     FCF覆盖 = (经营现金流净额 − 资本开支) ÷ 分红支出
-    - 分红支出取现金流量表「分配股利、利润或偿付利息支付的现金」字段
-      （含利息，作为分红总额的近似；精确口径需个股分红总额×股本）。
-    - 数据缺失返回 (None, None)：净现比加分记 0（不给满分）、不打现金流恶化标。
+    分红率   = 分红支出 ÷ 净利润 × 100（「分配股利、利润或偿付利息支付的现金」
+              含利息，作为分红总额的近似；精确口径需个股分红总额×股本）
+    - 数据缺失返回 (None, None, None)：净现比加分记 0（不给满分）、不打现金流恶化标。
     """
     if cash_df is None or cash_df.empty:
-        return None, None
+        return None, None, None
     try:
         row = cash_df.iloc[-1]
         ocf = pd.to_numeric(row.get("NETCASH_OPERATE"), errors="coerce")
@@ -218,6 +245,9 @@ def cashflow_metrics(cash_df: Optional[pd.DataFrame]) -> Tuple[Optional[float], 
         fcf_cover = None
         if ocf is not None and capex is not None and div_paid is not None and div_paid > 0:
             fcf_cover = round((float(ocf) - float(capex)) / float(div_paid), 2)
-        return ocf_to_np, fcf_cover
+        payout_ratio = None
+        if np_ is not None and np_ > 0 and div_paid is not None and div_paid > 0:
+            payout_ratio = round(float(div_paid) / float(np_) * 100, 2)
+        return ocf_to_np, fcf_cover, payout_ratio
     except Exception:
-        return None, None
+        return None, None, None

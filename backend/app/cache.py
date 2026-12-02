@@ -38,26 +38,43 @@ def get_df(kind: str, symbol: str, fetch_fn: Callable,
 
     命中：返回缓存 DataFrame（JSON 往返，字符串/数值类型）；
     未命中：调用 fetch_fn()（无参，由调用方用 lambda 绑定 symbol），
-    成功且非空才写缓存；fetch_fn 的异常原样抛出，由调用方决定降级。
+    成功且非空才写缓存；fetch_fn 失败/返回空时回退过期缓存兜底
+    （与 get_df_incremental 口径对齐：旧数据继续展示，好过丢失）。
     """
     path = CACHE_DIR / kind / f"{symbol}.json"
+    fallback = None    # 过期但校验通过的缓存：拉取失败时的兜底
     if path.exists():
         try:
             raw = json.loads(path.read_text(encoding="utf-8"))
-            age = (date.today() - date.fromisoformat(raw["date"])).days
-            if age <= ttl_days and raw.get("rows"):
-                df = pd.DataFrame.from_records(raw["rows"])
-                ok, issues = validator.validate_df(kind, df)
-                if not ok:
-                    # 复核失败：缓存数据不完整/不准确 → 视为未命中重新拉取
-                    log.warning("缓存复核失败[%s/%s]: %s → 重新拉取",
-                                kind, symbol, "; ".join(issues))
-                else:
-                    return df
+            if raw.get("rows"):
+                cached = pd.DataFrame.from_records(raw["rows"])
+                age = (date.today() - date.fromisoformat(raw["date"])).days
+                if age <= ttl_days:
+                    ok, issues = validator.validate_df(kind, cached)
+                    if not ok:
+                        # 复核失败：缓存数据不完整/不准确 → 视为未命中重新拉取
+                        log.warning("缓存复核失败[%s/%s]: %s → 重新拉取",
+                                    kind, symbol, "; ".join(issues))
+                    else:
+                        return cached
+                elif not cached.empty:
+                    # 过期缓存先留作兜底（校验通过的才可兜底）
+                    ok, _ = validator.validate_df(kind, cached)
+                    if ok:
+                        fallback = cached
         except Exception:
             pass  # 坏缓存视为未命中
-    df = fetch_fn()
+    try:
+        df = fetch_fn()
+    except Exception as e:
+        if fallback is not None:
+            log.warning("拉取失败[%s/%s]，回退过期缓存: %s", kind, symbol, e)
+            return fallback
+        raise
     if df is None or df.empty:
+        if fallback is not None:
+            log.warning("拉取为空[%s/%s]，回退过期缓存", kind, symbol)
+            return fallback
         return df
     ok, issues = validator.validate_df(kind, df)
     if not ok:
@@ -70,6 +87,26 @@ def get_df(kind: str, symbol: str, fetch_fn: Callable,
     except Exception as e:
         log.warning("缓存写入失败[%s/%s]: %s", kind, symbol, e)
     return df
+
+
+def data_date(kinds: list, symbol: str) -> Optional[str]:
+    """五类缓存文件中最旧的刷新日期（'YYYY-MM-DD'），全缺返回 None。
+
+    用于 data.json 每行的「数据截至」：最旧一类缓存的新鲜度即该行整体新鲜度
+    （各缓存文件的 date 字段 = 最近一次成功刷新日）。
+    """
+    dates = []
+    for kind in kinds:
+        path = CACHE_DIR / kind / f"{symbol}.json"
+        if not path.exists():
+            continue
+        try:
+            raw = json.loads(path.read_text(encoding="utf-8"))
+            if raw.get("date") and raw.get("rows"):
+                dates.append(str(raw["date"])[:10])
+        except Exception:
+            continue
+    return min(dates) if dates else None
 
 
 def get_df_incremental(kind: str, symbol: str, fetch_fn: Callable,

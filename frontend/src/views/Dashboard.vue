@@ -46,6 +46,12 @@ const stats = computed(() => ({
 /** 拉取失败/数据 error 状态的统一提示 */
 const fetchFailed = computed(() => state.status === 'error' || !!state.error)
 
+/** 数据截至：全部行里最旧的 data_date（保守口径，直接反映数据新鲜度） */
+const dataDate = computed(() => {
+  const ds = state.rows.map(r => r.data_date).filter(Boolean)
+  return ds.length ? ds.sort()[0] : null
+})
+
 onMounted(() => load())
 </script>
 
@@ -115,6 +121,7 @@ onMounted(() => load())
     <DisclaimerBar
       source="data.json"
       :updated-at="state.generatedAt"
+      :data-date="dataDate"
       note="每日收盘后由 GitHub Actions 自动生成"
     />
 

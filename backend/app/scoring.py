@@ -39,6 +39,7 @@ class Metrics:
     is_bank: bool = False                     # 银行（橙杠豁免）
     is_regional_bank: bool = False            # 区域银行
     is_csoe: bool = False                     # 央企国企
+    data_date: Optional[str] = None           # 五类缓存中最旧的刷新日期（数据截至）
 
 
 def pb_percentile_bonus(m: Metrics, params: dict) -> int:

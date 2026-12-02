@@ -109,13 +109,15 @@ def _recent_years(n: int) -> list:
     return list(range(y - n + 1, y + 1))
 
 
-def _merge_financial(roe_map: dict, debt_map: dict, growth_map: dict) -> pd.DataFrame:
-    """合并季频数据为东财口径：报告期/加权净资产收益率/资产负债率/净利润增长率。"""
+def _merge_financial(roe_map: dict, debt_map: dict, growth_map: dict,
+                     eps_map: Optional[dict] = None) -> pd.DataFrame:
+    """合并季频数据为东财口径：报告期/加权净资产收益率/资产负债率/净利润增长率/每股收益。"""
     years = sorted(set(roe_map) | set(debt_map) | set(growth_map))
     rows = [{"报告期": f"{y}-12-31",
              "加权净资产收益率": roe_map.get(y),
              "资产负债率": debt_map.get(y),
-             "净利润增长率": growth_map.get(y)} for y in years]
+             "净利润增长率": growth_map.get(y),
+             "每股收益": (eps_map or {}).get(y)} for y in years]
     return pd.DataFrame(rows)
 
 
@@ -130,12 +132,14 @@ def financial(symbol: str, year_window: Optional[int] = None) -> Optional[pd.Dat
         return None
     n = year_window if year_window is not None else _year_window("bs_fin_year_window", 5)
     code = to_bs_code(symbol)
-    roe_map, debt_map, growth_map = {}, {}, {}
+    roe_map, debt_map, growth_map, eps_map = {}, {}, {}, {}
     try:
         for y in _recent_years(n):
             df = _get_data(bs.query_profit_data(code=code, year=y, quarter=4))
             if df is not None and not df.empty:
                 roe_map[y] = str(df.iloc[0].get("roeAvg", "")) or None
+                # epsTTM 与 ROE 同一接口字段（年报口径≈当年 EPS），零额外请求
+                eps_map[y] = str(df.iloc[0].get("epsTTM", "")) or None
         for y in _recent_years(2):
             df = _get_data(bs.query_balance_data(code=code, year=y, quarter=4))
             if df is not None and not df.empty:
@@ -146,7 +150,7 @@ def financial(symbol: str, year_window: Optional[int] = None) -> Optional[pd.Dat
     except Exception as e:
         log.debug("baostock financial %s 失败: %s", symbol, e)
         return pd.DataFrame()
-    return _merge_financial(roe_map, debt_map, growth_map)
+    return _merge_financial(roe_map, debt_map, growth_map, eps_map)
 
 
 def cashflow(symbol: str, year_window: Optional[int] = None) -> Optional[pd.DataFrame]:

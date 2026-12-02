@@ -41,7 +41,14 @@ def build_metrics(r: pd.Series, now: pd.Timestamp, params: dict) -> scoring.Metr
                                    window_years=params.get("vetoes", {})
                                    .get("div_gap", {}).get("window_years", 5))
     ratios = cleaner.financial_ratios(fin_df)
-    ocf_to_np, fcf_cover = cleaner.cashflow_metrics(cash_df)
+    ocf_to_np, fcf_cover, payout_ratio = cleaner.cashflow_metrics(cash_df)
+    # 分红率兜底口径：现金流量表原始金额缺失时用 DPS/EPS（最近完整财年）
+    if payout_ratio is None:
+        dps, fy0 = div.get("dps"), div.get("fy0")
+        if dps and fy0:
+            eps = cleaner.eps_for_fy(fin_df, fy0)
+            if eps and eps > 0:
+                payout_ratio = round(dps / eps * 100, 2)
 
     # 估值历史 → PB 分位（防价值陷阱）——PB 分位是慢变量，5 天 TTL 足够
     pb_hist = cache.get_df("pb_hist", symbol,
@@ -78,11 +85,14 @@ def build_metrics(r: pd.Series, now: pd.Timestamp, params: dict) -> scoring.Metr
         np_yoy=ratios["np_yoy"],
         ocf_to_np=ocf_to_np,
         fcf_cover=fcf_cover,
+        payout_ratio=payout_ratio,
         price_position=pos,
         pb_percentile=pb_pct,
         div_gap_count=div["div_gap_count"],
         no_recent_dividend=div["no_recent_dividend"],
         is_bank=("银行" in industry or "货币金融服务" in industry),
+        data_date=cache.data_date(["dividend", "financial", "cashflow",
+                                   "pb_hist", "kline"], symbol),
     )
 
 
@@ -137,6 +147,7 @@ def build_snapshot(trade_day: date = None, save: bool = True) -> pd.DataFrame:
             "turnover": m.turnover, "dividend_yield": m.dividend_yield, "spread": spread,
             "ocf_to_np": m.ocf_to_np,
             "price_position": m.price_position, "roe_3y": m.roe_3y,
+            "data_date": m.data_date,
             "debt_ratio": m.debt_ratio, "div_yoy": m.div_yoy, "np_yoy": m.np_yoy,
             "payout_ratio": m.payout_ratio, "pb_percentile": m.pb_percentile,
             "div_gap_count": m.div_gap_count,

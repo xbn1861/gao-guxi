@@ -116,6 +116,16 @@ jobs:
             echo "数据非正常状态，跳过 gh-pages 更新，页面保持既有展示"
             exit 0
           fi
+          # 幂等：数据（除生成时间戳）与前端 asset 均无变化时跳过推送，避免无意义重部署
+          OLD_DATA=$(curl -sf "https://raw.githubusercontent.com/${{ github.repository }}/gh-pages/data.json" || true)
+          OLD_INDEX=$(curl -sf "https://raw.githubusercontent.com/${{ github.repository }}/gh-pages/index.html" || true)
+          NEW_ASSETS=$(grep -o 'assets/index-[^"]*' frontend/dist/index.html | sort | tr '\n' ' ')
+          OLD_ASSETS=$(echo "$OLD_INDEX" | grep -o 'assets/index-[^"]*' | sort | tr '\n' ' ')
+          SAME=$(DATA_OLD="$OLD_DATA" DATA_NEW="$(cat frontend/dist/data.json)" python3 -c "import json,os; a=json.loads(os.environ['DATA_OLD']); b=json.loads(os.environ['DATA_NEW']); a.pop('generated_at',None); b.pop('generated_at',None); print('yes' if a==b else 'no')" 2>/dev/null || echo no)
+          if [ "$SAME" = "yes" ] && [ -n "$OLD_ASSETS" ] && [ "$NEW_ASSETS" = "$OLD_ASSETS" ]; then
+            echo "数据与前端均无变化，跳过 gh-pages 推送"
+            exit 0
+          fi
           mkdir -p publish
           cp -r frontend/dist/* publish/
           touch publish/.nojekyll

@@ -73,6 +73,7 @@ def row_to_dict(r: dict) -> dict:
         "symbol": _clean(r.get("symbol")),
         "name": _clean(r.get("name")),
         "industry": _clean(r.get("industry")),
+        "data_date": _clean(r.get("data_date")),
         "close": _clean(r.get("close")),
         "pb": _clean(r.get("pb")),
         "pe": _clean(r.get("pe")),

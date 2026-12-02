@@ -44,7 +44,6 @@ print(f"预筛候选 {len(symbols)} / {len(spot)} 只，开始填充缓存", flu
 ttl_f = params.get("cache", {}).get("fundamental_ttl_days", 5)
 ttl_pb = params.get("cache", {}).get("pb_hist_ttl_days", 5)
 now = pd.Timestamp.now()
-start400 = (now - pd.Timedelta(days=400)).strftime("%Y%m%d")
 
 BS_FN = {"dividend": baostock_source.dividend,
          "financial": baostock_source.financial,
@@ -120,14 +119,18 @@ def _kline_east(sym, s, e):
 
 def _probe_kline_sources():
     """连通性+速度探测：小样本拉取 sz000001，按延迟升序返回可用源。"""
+    from datetime import datetime, timedelta
     cands = [("tencent", _kline_tencent),
              ("baostock", _kline_baostock),
              ("east", _kline_east)]
+    # 动态窗口：近 30 天，跨年/跨节假日也能取到数据
+    start = (datetime.now() - timedelta(days=30)).strftime("%Y-%m-%d")
+    end = datetime.now().strftime("%Y-%m-%d")
     ok = []
     for name, fn in cands:
         t0 = time.time()
         try:
-            df = fn("000001", "2026-11-01", "2026-12-02")
+            df = fn("000001", start, end)
             if df is not None and not df.empty:
                 ok.append((name, fn, time.time() - t0))
         except Exception:
