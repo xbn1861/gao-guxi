@@ -64,7 +64,7 @@ const view = computed(() => {
 
 <template>
   <div>
-    <div class="card overflow-x-auto">
+    <div class="card table-sticky max-h-[70vh] overflow-auto">
       <table class="w-full min-w-[860px] border-collapse text-sm">
         <thead>
           <tr class="text-terminal-gray">
