@@ -38,7 +38,7 @@ def _validate(p: dict):
         if item["type"] not in {"tiers", "bool", "set"}:
             raise ValueError(f"bonus[{item.get('key')}].type 非法")
     for d in p["deductions"]:
-        if d["op"] not in {">", ">=", "<", "<=", "==", "!="}:
+        if d["op"] not in {">", ">=", "<", "<=", "==", "!=", "between"}:
             raise ValueError(f"deductions[{d.get('label')}].op 非法")
 
 
@@ -83,6 +83,9 @@ def eval_condition(m, field: str, op: str, value) -> bool:
         return v == value
     if op == "!=":
         return v != value
+    if op == "between":
+        low, high = value
+        return low <= v <= high
     raise ValueError(op)
 
 

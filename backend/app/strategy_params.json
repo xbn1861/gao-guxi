@@ -336,7 +336,7 @@
   {
    "label": "减息",
    "field": "div_yoy",
-   "op": "<=",
+   "op": "<",
    "value": -30,
    "points": -6
   },
@@ -358,8 +358,8 @@
   {
    "label": "零增长",
    "field": "div_yoy",
-   "op": "<=",
-   "value": 0,
+   "op": "between",
+   "value": [-30, 0],
    "points": -6
   },
   {
