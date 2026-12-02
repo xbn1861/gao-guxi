@@ -60,12 +60,104 @@ def fetch_fundamental(kind: str, sym: str):
     return getattr(fetcher, f"fetch_{kind}")(sym)[0]
 
 
-def fetch_kline(sym: str, s: str, e: str):
-    """日K：baostock 优先，空结果回退 fetcher 多源链（东财→baostock）。"""
+def _kline_tencent(sym: str, s: str, e: str):
+    """腾讯 ifzq fqkline 日K兜底（2026-12-02 新增）：无key、数据到当日。
+    北交所（4/8/920 开头）腾讯不覆盖，返回 None。节流1.5s/次防触发限流。"""
+    import json as _json, urllib.request
+    if sym.startswith(("4", "8", "920")):
+        return None
+    wait = _tencent_last[0] + 1.5 - time.time()
+    if wait > 0:
+        time.sleep(wait)
+    _tencent_last[0] = time.time()
+    pfx = ("sh" if sym.startswith(("6", "5", "9")) else "sz") + sym
+    url = f"https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param={pfx},day,,,400,qfq"
+    try:
+        d = _json.loads(urllib.request.urlopen(
+            urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=15).read().decode())
+        data = d["data"][pfx]
+        bars = data.get("qfqday") or data.get("day") or []
+        if not bars:
+            return None
+        rows = [(b[0],
+                 float(b[3]) if len(b) > 3 and b[3] else None,
+                 float(b[4]) if len(b) > 4 and b[4] else None,
+                 float(b[2])) for b in bars]
+        out = pd.DataFrame(rows, columns=["日期", "最高", "最低", "收盘"])
+        def _iso(x):
+            return None if x is None else (x if "-" in x else f"{x[:4]}-{x[4:6]}-{x[6:]}")
+        s2, e2 = _iso(s), _iso(e)
+        if s2:
+            out = out[out["日期"] >= s2]
+        if e2:
+            out = out[out["日期"] <= e2]
+        return out if not out.empty else None
+    except Exception:
+        return None
+
+
+# ============ 日K源探测与兜底机制（2026-12-02）============
+# 设计：启动时小样本探测各源连通性+速度 → 按延迟排序 → 依次使用；
+# 某源异常（限流/断连/501）即冷却10分钟并立刻切下一源；空结果不封禁只切换。
+# 通达信（pytdx/mootdx）实测本机 TCP 7701/7709 全不通，不进兜底池。
+_KLINE_COOLDOWN = 600.0
+_kline_blocked = {}          # 源名 -> 冷却截止时间戳
+_kline_rank = None           # 探测后的源排序 [(name, fn)]
+_tencent_last = [0.0]        # 腾讯节流锚点
+_last_reprobe = [0.0]        # 上次重探时间（全源失败后自动重探，让解禁的源回池）
+
+def _kline_baostock(sym, s, e):
     df = baostock_source.history(sym, s, e)
-    if df is not None and not df.empty:
-        return df
+    return df if df is not None and not df.empty else None
+
+def _kline_east(sym, s, e):
     return fetcher.fetch_hist(sym, s, e)
+
+def _probe_kline_sources():
+    """连通性+速度探测：小样本拉取 sz000001，按延迟升序返回可用源。"""
+    cands = [("tencent", _kline_tencent),
+             ("baostock", _kline_baostock),
+             ("east", _kline_east)]
+    ok = []
+    for name, fn in cands:
+        t0 = time.time()
+        try:
+            df = fn("000001", "2026-11-01", "2026-12-02")
+            if df is not None and not df.empty:
+                ok.append((name, fn, time.time() - t0))
+        except Exception:
+            pass
+    ok.sort(key=lambda x: x[2])
+    return [(n, f) for n, f, _ in ok]
+
+def fetch_kline(sym: str, s: str, e: str):
+    """日K：探测排序 → 依次使用；源异常即冷却10分钟立刻切下一源。"""
+    global _kline_rank
+    if _kline_rank is None:
+        _kline_rank = _probe_kline_sources()
+        print(f"[源探测] 日K源排序: {[n for n, _ in _kline_rank]}", flush=True)
+    now = time.time()
+    last_err = None
+    for name, fn in _kline_rank:
+        if _kline_blocked.get(name, 0) > now:
+            continue
+        try:
+            df = fn(sym, s, e)
+            if df is not None and not df.empty:
+                return df
+        except Exception as ex:
+            last_err = ex
+            _kline_blocked[name] = time.time() + _KLINE_COOLDOWN
+            print(f"[源切换] 日K源[{name}]异常，冷却10分钟: {str(ex)[:120]}", flush=True)
+    # 全源失败且距上次探测超过10分钟 → 自动重探，让解禁的源回池
+    if time.time() - _last_reprobe[0] > 600:
+        _last_reprobe[0] = time.time()
+        fresh = _probe_kline_sources()
+        if fresh and [n for n, _ in fresh] != [n for n, _ in _kline_rank]:
+            _kline_rank = fresh
+            print(f"[源重探] 日K源排序更新: {[n for n, _ in fresh]}", flush=True)
+    raise RuntimeError(f"日K历史全源失败: {sym}"
+                       + (f" ({str(last_err)[:80]})" if last_err else "（全源空结果）"))
 
 
 ok_cnt, fail_cnt = 0, 0
@@ -77,18 +169,25 @@ for i, sym in enumerate(symbols, 1):
                               lambda k=kind: fetch_fundamental(k, sym), ttl_f)
             if df is not None and not df.empty:
                 done.append(kind)
-        pb = cache.get_df("pb_hist", sym,
-                          lambda: fetcher.fetch_pb_history(sym)[0], ttl_pb)
+        pb = None
+        try:
+            pb = cache.get_df("pb_hist", sym,
+                              lambda: fetcher.fetch_pb_history(sym)[0], ttl_pb)
+        except Exception:
+            pb = None   # pb 失败（东财限流）不阻断后面的日K
         if pb is not None and not pb.empty:
             done.append("pb_hist")
         # 日K：增量缓存（缓存存在只补缺失日，否则全量 400 天）
-        kdf = cache.get_df_incremental(
-            "kline", sym,
-            lambda s, e: fetch_kline(sym, s, e),
-            date_col="日期",
-            max_stale_days=params.get("cache", {}).get("kline_max_stale_days", 30))
-        if kdf is not None and not kdf.empty:
-            done.append("kline")
+        try:
+            kdf = cache.get_df_incremental(
+                "kline", sym,
+                lambda s, e: fetch_kline(sym, s, e),
+                date_col="日期",
+                max_stale_days=params.get("cache", {}).get("kline_max_stale_days", 30))
+            if kdf is not None and not kdf.empty:
+                done.append("kline")
+        except Exception as ke:
+            print(f"[日K失败] {sym}: {str(ke)[:100]}", flush=True)
     except Exception as e:
         fail = f"{type(e).__name__}: {e}"
         fail_cnt += 1
