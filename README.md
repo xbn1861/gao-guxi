@@ -39,6 +39,7 @@
 ├── backend/app/                   # 计算引擎（fetcher/cleaner/scoring/classifier）
 │   ├── strategy_params.json       # 全部策略参数：门槛/权重/黑名单/防陷阱因子/缓存TTL
 │   ├── cache.py                   # ⭐ 带日期的本地缓存层（慢变数据增量更新）
+│   ├── validator.py               # 🛡 数据统一校验层（完整性+准确度+跨源一致性）
 │   └── snapshot.py                # 每日一表主流程（被 build_static 调用）
 ├── backend/cache/                 # 数据缓存（随仓库提交，Actions 跨运行持久）
 ├── frontend/                      # Vue3 + Vite + TailwindCSS 纯静态前端
@@ -55,8 +56,9 @@
 1. 每周一至周五北京时间 18:00（UTC 10:00），GitHub Actions 自动运行 `python build_static.py`。
 2. **交易日过滤**：法定节假日（春节/国庆等）通过 AkShare 交易日历自动跳过，不产生空提交；
    日历接口失败或尚未覆盖当年时保守照常运行——宁可多跑，不漏跑。
-3. 脚本实时拉取数据、计算打分，生成 `frontend/public/data.json` 并自动 `git commit + push`
-   （提交人显示为 github-actions[bot]）。
+3. 脚本按缓存增量更新：快照与 10Y 国债各拉 1 次，慢变数据（财务/分红/现金流/PB历史）
+   命中缓存零请求，日K 只补缺失日；全部读写经校验层复核，生成 `frontend/public/data.json`
+   并自动 `git commit + push`（提交人显示为 github-actions[bot]）。
 4. 托管平台检测到 push，自动重新部署——无需任何人工操作。
 5. **容错**：数据源失败时 `data.json` 写入 `status: "error"`，页面显示"今日数据拉取失败，请稍后再试"，不会崩溃。
 
@@ -69,7 +71,8 @@
 # 1) 生成数据（二选一）
 pip install -r backend/requirements.txt
 python build_static.py --demo     # 内置演示数据（离线，秒出）
-python build_static.py            # 实时拉取并计算当日（约 5~10 分钟）
+python populate_cache.py          # 首次建议先预填充缓存（实时拉取，约 1 小时）
+python build_static.py            # 实时增量拉取并计算当日（缓存满后约 10 分钟）
 
 # 2) 启动前端
 cd frontend
