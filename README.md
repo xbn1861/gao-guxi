@@ -6,6 +6,9 @@
 每天由 GitHub Actions 自动拉取数据并生成 `frontend/public/data.json`，托管平台自动重新部署。
 数据带日期缓存增量更新（`backend/cache/` 随仓库持久化）：财务/分红/现金流/PB 历史 TTL 5 天，
 日K 每天只补缺失日，全市场快照与 10Y 国债收益率每天各拉 1 次——单日网络请求量约为全量方案的 1/10。
+所有缓存读写经统一校验层（`backend/app/validator.py`）复核：完整性（必备列/行数/日期新鲜度/无重复）、
+准确度（价格为正、最高≥最低、收盘在高低区间内）、增量合并跨源一致性比对，
+不合格数据不写缓存、已缓存数据复核失败自动重新拉取。
 
 ```
 数据源(AkShare 东财/新浪/同花顺主链 → baostock → Tushare 预留) → GitHub Actions(每交易日 18:00) → data.json → Vercel / Netlify / GitHub Pages

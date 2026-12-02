@@ -16,6 +16,8 @@ from typing import Callable, Optional
 
 import pandas as pd
 
+from . import validator
+
 log = logging.getLogger(__name__)
 
 CACHE_DIR = Path(__file__).resolve().parent.parent / "cache"   # backend/cache/
@@ -44,11 +46,24 @@ def get_df(kind: str, symbol: str, fetch_fn: Callable,
             raw = json.loads(path.read_text(encoding="utf-8"))
             age = (date.today() - date.fromisoformat(raw["date"])).days
             if age <= ttl_days and raw.get("rows"):
-                return pd.DataFrame.from_records(raw["rows"])
+                df = pd.DataFrame.from_records(raw["rows"])
+                ok, issues = validator.validate_df(kind, df)
+                if not ok:
+                    # 复核失败：缓存数据不完整/不准确 → 视为未命中重新拉取
+                    log.warning("缓存复核失败[%s/%s]: %s → 重新拉取",
+                                kind, symbol, "; ".join(issues))
+                else:
+                    return df
         except Exception:
             pass  # 坏缓存视为未命中
     df = fetch_fn()
     if df is None or df.empty:
+        return df
+    ok, issues = validator.validate_df(kind, df)
+    if not ok:
+        # 校验失败：数据不写缓存（避免脏数据长期污染），本次照常返回由上层降级
+        log.warning("拉取数据校验失败[%s/%s]: %s → 不写入缓存",
+                    kind, symbol, "; ".join(issues))
         return df
     try:
         _write(path, df)
@@ -87,12 +102,24 @@ def get_df_incremental(kind: str, symbol: str, fetch_fn: Callable,
                 merged = (pd.concat([cached, new], ignore_index=True)
                           .drop_duplicates(subset=[date_col], keep="last")
                           .sort_values(date_col))
+                validator.check_overlap(cached, new, date_col, kind, symbol)
+                ok, issues = validator.validate_df(kind, merged)
+                if not ok:
+                    # 合并后校验失败：不写回脏数据，用旧缓存兜底
+                    log.warning("合并后校验失败[%s/%s]: %s → 用旧缓存",
+                                kind, symbol, "; ".join(issues))
+                    return cached
                 _write(path, merged)
                 return merged
         except Exception:
             pass  # 坏缓存 → 走全量
     df = fetch_fn(None, today)
     if df is None or df.empty:
+        return df
+    ok, issues = validator.validate_df(kind, df)
+    if not ok:
+        log.warning("拉取数据校验失败[%s/%s]: %s → 不写入缓存",
+                    kind, symbol, "; ".join(issues))
         return df
     try:
         _write(path, df)
