@@ -11,7 +11,6 @@ const { state, load } = useSnapshot()
 
 const pool = ref('全部')       // 池别过滤
 const selected = ref(null)     // 抽屉选中的行
-const onlyPass = ref(false)    // 仅看四大门槛全达标
 
 /** 池别过滤后的表格行 */
 const visible = computed(() =>
@@ -62,30 +61,12 @@ onMounted(() => load())
         <span v-if="state.error" class="ml-2 text-xs opacity-70">{{ state.error }}</span>
       </p>
 
-      <!-- 筛选栏：池页签居左，门槛开关居右 -->
-      <div class="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <!-- 筛选栏：池页签（攒股池=四大门槛全中，无需重复开关） -->
+      <div class="mb-4">
         <PoolTabs v-model="pool" :rows="state.rows" />
-
-        <label
-          class="flex cursor-pointer items-center gap-2.5 text-sm text-terminal-gray"
-          title="PB≤1 · PE≤15 · 换手≤1% · 股息≥5%"
-        >
-          <span>四大门槛全达标</span>
-          <button
-            role="switch"
-            class="relative h-6 w-11 shrink-0 rounded-full transition-colors duration-200"
-            :class="onlyPass ? 'bg-terminal-blue' : 'bg-terminal-line'"
-            @click.prevent="onlyPass = !onlyPass"
-          >
-            <span
-              class="absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform duration-200"
-              :class="onlyPass ? 'translate-x-5' : 'translate-x-0'"
-            />
-          </button>
-        </label>
       </div>
 
-      <SnapshotTable :rows="visible" :only-pass="onlyPass" @select="selected = $event" />
+      <SnapshotTable :rows="visible" @select="selected = $event" />
     </main>
 
     <DisclaimerBar

@@ -6,7 +6,6 @@ import TagChip from './TagChip.vue'
 
 const props = defineProps({
   rows: { type: Array, required: true },
-  onlyPass: { type: Boolean, default: false },  // 仅看四大门槛全达标（状态在 Dashboard）
 })
 defineEmits(['select'])
 
@@ -49,7 +48,6 @@ function spreadClass(v) {
 
 const view = computed(() => {
   let list = [...props.rows]
-  if (props.onlyPass) list = list.filter(r => r.gate_fail_cnt === 0)
   const k = sortKey.value
   const dir = sortDir.value
   list.sort((a, b) => {
