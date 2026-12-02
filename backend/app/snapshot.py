@@ -109,8 +109,8 @@ def build_snapshot(trade_day: date = None, save: bool = True) -> pd.DataFrame:
     ]
     if pf.get("skip_st", True):
         cand = cand[~cand["name"].str.contains("ST")]
-    # 仅沪深：6/0/3 开头，剔除北交所(4/8/9开头)
-    cand = cand[cand["symbol"].astype(str).str.zfill(6).str.match(r"^[036]")]
+    # 仅沪深主板：60/00 开头（剔除科创板/创业板/北交所）
+    cand = cand[cand["symbol"].astype(str).str.zfill(6).str.match(r"^(60|00)")]
     log.info("预筛候选 %d / %d 只", len(cand), len(spot))
 
     teny = fetcher.fetch_10y_yield(          # 全程只需调一次（宏观慢变量）
