@@ -224,3 +224,28 @@ def history(symbol: str, start: str, end: str) -> Optional[pd.DataFrame]:
     for c in ("最高", "最低", "收盘"):   # baostock 返回字符串，数值化
         out[c] = pd.to_numeric(out[c], errors="coerce")
     return out
+
+
+def valuation_history(symbol: str, start: str, end: str) -> Optional[pd.DataFrame]:
+    """估值历史（备用源）：输出 trade_date/pe/pb，对齐 cleaner.pb_percentile。
+
+    baostock 日K自带估值字段（pbMRQ = 市净率MRQ，peTTM = 市盈率TTM），
+    不复权口径（估值与复权无关），免费无需注册、无反爬限流。
+    """
+    bs = _api()
+    if bs is None:
+        return None
+    try:
+        df = _get_data(bs.query_history_k_data_plus(
+            to_bs_code(symbol), "date,peTTM,pbMRQ",
+            start_date=start, end_date=end, frequency="d",
+            adjustflag="3"))
+    except Exception as e:
+        log.debug("baostock valuation_history %s 失败: %s", symbol, e)
+        return pd.DataFrame()
+    if df is None or df.empty:
+        return pd.DataFrame()
+    out = df.rename(columns={"date": "trade_date", "peTTM": "pe", "pbMRQ": "pb"})
+    for c in ("pe", "pb"):   # baostock 返回字符串，数值化
+        out[c] = pd.to_numeric(out[c], errors="coerce")
+    return out

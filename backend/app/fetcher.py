@@ -234,11 +234,32 @@ def _cf_baostock(symbol: str):
 
 # ---------- 估值历史（PB 分位） ----------
 
-def fetch_pb_history(symbol: str) -> Tuple[Optional[pd.DataFrame], Optional[str]]:
-    """个股估值历史（乐咕乐股）：trade_date/pe/pb/dv_ratio 等，用于 PB 分位。"""
+def _pb_hist_lg(symbol: str):
+    """乐咕个股估值历史（新版 akshare 已移除该接口，hasattr 探测）。"""
     import akshare as ak
-    return _try_sources([("乐咕乐股", lambda s: _retry(ak.stock_a_indicator_lg, symbol=s))],
-                        symbol)
+    return _retry(ak.stock_a_indicator_lg, symbol=symbol)
+
+
+def _pb_hist_baostock(symbol: str):
+    from . import baostock_source
+    from datetime import datetime, timedelta
+    start = (datetime.now() - timedelta(days=365 * 7)).strftime("%Y-%m-%d")
+    end = datetime.now().strftime("%Y-%m-%d")
+    return baostock_source.valuation_history(symbol, start, end)
+
+
+def fetch_pb_history(symbol: str) -> Tuple[Optional[pd.DataFrame], Optional[str]]:
+    """个股估值历史：trade_date/pe/pb，用于 PB 分位。
+
+    乐咕接口（stock_a_indicator_lg）在新版 akshare 已移除，
+    改走 baostock 日K自带估值字段（pbMRQ/peTTM，免费无需注册）。
+    """
+    import akshare as ak
+    sources = []
+    if hasattr(ak, "stock_a_indicator_lg"):
+        sources.append(("乐咕乐股", lambda s: _pb_hist_lg(s)))
+    sources.append(("baostock", lambda s: _pb_hist_baostock(s)))
+    return _try_sources(sources, symbol)
 
 
 # ---------- 宏观 ----------
