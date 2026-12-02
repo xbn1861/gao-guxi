@@ -29,7 +29,9 @@ ind = spot["industry"].fillna("")
 blacklisted = ind.apply(lambda x: any(k in x for k in blacklist))
 cand = spot[
     (spot["pb"].fillna(9) <= pf.get("pb_max", 1.3))
-    & (spot["pe"].fillna(999) <= pf.get("pe_max", 25.0))
+    # PE 只做排除（亏损/缺失出局，量化画像 2026-12-02），不设估值上限
+    & (spot["pe"].fillna(0) > 0)
+    & (spot["pe"].fillna(0) <= pf.get("pe_max", 999.0))
     & (spot["turnover"].fillna(9) <= pf.get("turnover_max", 1.5))
     & (~blacklisted)
 ]

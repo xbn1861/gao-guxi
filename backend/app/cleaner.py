@@ -105,7 +105,8 @@ def dividend_metrics(div_df: Optional[pd.DataFrame], price: float,
     """
     result = {"dividend_yield": None, "div_yoy": None,
               "div_gap_count": None, "no_recent_dividend": False,
-              "dps": None, "fy0": None}
+              "dps": None, "fy0": None,
+              "cont_years": None, "first_fy": None}
     if div_df is None or div_df.empty or not price:
         result["no_recent_dividend"] = True   # 无任何分红记录 → 视同近年无分红
         return result
@@ -127,17 +128,37 @@ def dividend_metrics(div_df: Optional[pd.DataFrame], price: float,
             result["dividend_yield"] = 0.0
             result["no_recent_dividend"] = True
             result["div_gap_count"] = _count_gaps(per_fy, fy0, window_years)
+            result["cont_years"], result["first_fy"] = _count_consecutive(per_fy, fy0)
             return result
 
         prev = per_fy.get(fy0 - 1)
         yoy = round((cur - float(prev)) / float(prev) * 100, 2) if prev and prev > 0 else None
         result.update({"dividend_yield": round(cur / price * 100, 2),
                        "div_yoy": yoy, "dps": cur,
-                       "div_gap_count": _count_gaps(per_fy, fy0, window_years)})
+                       "div_gap_count": _count_gaps(per_fy, fy0, window_years),
+                       "cont_years": _count_consecutive(per_fy, fy0)[0],
+                       "first_fy": int(per_fy.index.min())})
         return result
     except Exception:
         result["no_recent_dividend"] = True
         return result
+
+
+def _count_consecutive(per_fy: pd.Series, fy0: int) -> tuple:
+    """连续分红年数：从 fy0 往前连续每年有分红的年数，遇断档停止计数。
+
+    返回 (cont_years, first_fy)：first_fy 为缓存中最早财年，供上层判断
+    历史是否足以评估「连续≥N年」（数据窗口不够时不算数）。
+    """
+    cont = 0
+    fy = fy0
+    while True:
+        v = per_fy.get(fy, 0.0)
+        if pd.isna(v) or v <= 0:
+            break
+        cont += 1
+        fy -= 1
+    return cont, int(per_fy.index.min())
 
 
 def _count_gaps(per_fy: pd.Series, fy0: int, window_years: int) -> int:

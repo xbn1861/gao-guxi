@@ -39,6 +39,8 @@ class Metrics:
     is_bank: bool = False                     # 银行（橙杠豁免）
     is_regional_bank: bool = False            # 区域银行
     is_csoe: bool = False                     # 央企国企
+    cont_div_years: Optional[int] = None      # 连续分红年数（价值白马门槛）
+    cont_div_first_fy: Optional[int] = None   # 分红缓存最早财年（评估窗口判断）
     data_date: Optional[str] = None           # 五类缓存中最旧的刷新日期（数据截至）
 
 

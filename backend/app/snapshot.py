@@ -8,6 +8,7 @@ import json
 import logging
 import time
 from datetime import date
+from pathlib import Path
 
 import pandas as pd
 
@@ -16,6 +17,8 @@ from .models import DailySnapshot, SessionLocal
 from .params import load_params
 
 log = logging.getLogger(__name__)
+
+ROOT = Path(__file__).resolve().parent.parent.parent  # 仓库根目录
 
 
 def build_metrics(r: pd.Series, now: pd.Timestamp, params: dict) -> scoring.Metrics:
@@ -91,9 +94,34 @@ def build_metrics(r: pd.Series, now: pd.Timestamp, params: dict) -> scoring.Metr
         div_gap_count=div["div_gap_count"],
         no_recent_dividend=div["no_recent_dividend"],
         is_bank=("银行" in industry or "货币金融服务" in industry),
+        cont_div_years=div.get("cont_years"),
+        cont_div_first_fy=div.get("first_fy"),
         data_date=cache.data_date(["dividend", "financial", "cashflow",
                                    "pb_hist", "kline"], symbol),
     )
+
+
+def _value_gate_pass(m, vg: dict, web_cont: dict | None = None) -> bool:
+    """价值白马硬门槛（量化画像）：连续分红≥N年 / 股息率≥X / 分红率 30~70。
+
+    连续分红年数取本地计算与网页映射（盈慢网）的较大值：本地分红缓存
+    窗口不足 N 年时由网页映射补齐；baostock 12 年回填完成后本地为主。
+    分红率数据不足以评估时放行，交打分层。
+    """
+    cont_min = int(vg.get("cont_div_min", 10))
+    cont = m.cont_div_years
+    if web_cont:
+        web = web_cont.get(m.symbol)
+        if web is not None:
+            cont = max(cont or 0, int(web))
+    if cont is None or cont < cont_min:
+        return False
+    if m.dividend_yield is None or m.dividend_yield < float(vg.get("yield_min", 4.0)):
+        return False
+    lo, hi = float(vg.get("payout_min", 30)), float(vg.get("payout_max", 70))
+    if m.payout_ratio is not None and not (lo <= m.payout_ratio <= hi):
+        return False
+    return True
 
 
 def build_snapshot(trade_day: date = None, save: bool = True) -> pd.DataFrame:
@@ -113,7 +141,9 @@ def build_snapshot(trade_day: date = None, save: bool = True) -> pd.DataFrame:
     blacklisted = ind.apply(lambda x: any(k in x for k in blacklist))
     cand = spot[
         (spot["pb"].fillna(9) <= pf.get("pb_max", 1.3))
-        & (spot["pe"].fillna(999) <= pf.get("pe_max", 25.0))
+        # PE 只做排除（亏损/缺失出局，量化画像 2026-12-02），不设估值上限
+        & (spot["pe"].fillna(0) > 0)
+        & (spot["pe"].fillna(0) <= pf.get("pe_max", 999.0))
         & (spot["turnover"].fillna(9) <= pf.get("turnover_max", 1.5))
         & (~blacklisted)
     ]
@@ -126,12 +156,33 @@ def build_snapshot(trade_day: date = None, save: bool = True) -> pd.DataFrame:
     teny = fetcher.fetch_10y_yield(          # 全程只需调一次（宏观慢变量）
         params.get("display", {}).get("teny_fallback", 2.0))
     rows = []
+    skipped = 0
     interval = float(params.get("fetcher", {}).get("symbol_interval", 0.3))
+    vg = params.get("value_gate", {})
+    # 连续分红网页映射（盈慢网）：分红缓存窗口不足时补齐连续年数
+    web_cont_path = ROOT / "backend" / "cache" / "cont_div_web.json"
+    web_cont = {}
+    if web_cont_path.exists():
+        try:
+            web_cont = json.loads(web_cont_path.read_text())
+            log.info("连续分红网页映射 %d 条", len(web_cont))
+        except Exception:
+            web_cont = {}
     for _, r in cand.iterrows():
         try:
             m = build_metrics(r, now, params)
         except Exception as e:
             log.warning("%s 计算失败: %s", r.get("symbol"), e)
+            continue
+        # 价值白马硬门槛（量化画像 2026-12-02）：连续分红≥N年 / 股息率≥X /
+        # 分红率 30~70。不达标直接出局，不进快照不参与打分。
+        # 网页映射补齐连续年数，门槛与入表显示同源。
+        if web_cont:
+            web = web_cont.get(str(m.symbol))
+            if web is not None:
+                m.cont_div_years = max(m.cont_div_years or 0, int(web))
+        if vg.get("enabled", False) and not _value_gate_pass(m, vg, web_cont):
+            skipped += 1
             continue
         if interval > 0:
             time.sleep(interval)   # 逐股节流，避免公开接口反爬封禁
@@ -152,6 +203,7 @@ def build_snapshot(trade_day: date = None, save: bool = True) -> pd.DataFrame:
             "payout_ratio": m.payout_ratio, "pb_percentile": m.pb_percentile,
             "div_gap_count": m.div_gap_count,
             "no_recent_dividend": m.no_recent_dividend,
+            "cont_div_years": m.cont_div_years,
             "fake_high_yield": any("异常高息" in t for t in tags),
             "cashflow_bad": "现金流恶化" in tags,
             "tags": json.dumps(tags, ensure_ascii=False),
@@ -166,6 +218,8 @@ def build_snapshot(trade_day: date = None, save: bool = True) -> pd.DataFrame:
             log.warning("警报 %s %s: %s", m.symbol, m.name, alerts)
 
     df = pd.DataFrame(rows)
+    if vg.get("enabled", False):
+        log.info("价值白马硬门槛剔除 %d 只，入表 %d 只", skipped, len(df))
     if not df.empty:
         df = df.sort_values("score_total", ascending=False)
     if save:
