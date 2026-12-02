@@ -37,13 +37,21 @@ onMounted(() => load())
       @refresh="load"
     />
 
-    <main class="mx-auto w-full max-w-[1600px] flex-1 px-4 py-4">
-      <p v-if="fetchFailed" class="mb-3 rounded border border-terminal-red bg-terminal-red/10 px-3 py-2 text-sm text-terminal-red">
+    <main class="mx-auto w-full max-w-[1200px] flex-1 px-6 pb-10">
+      <!-- Hero：Apple 风格大标题 -->
+      <section class="pb-8 pt-12 text-center">
+        <h1 class="text-4xl font-semibold tracking-tight sm:text-5xl">A股高股息监测</h1>
+        <p class="mx-auto mt-3 max-w-xl text-lg text-terminal-gray">
+          攒股收息 · 每日收盘后自动更新，四大门槛逐股体检
+        </p>
+      </section>
+
+      <p v-if="fetchFailed" class="mb-4 rounded-2xl border border-terminal-red px-4 py-3 text-sm text-terminal-red">
         ⚠ 今日数据拉取失败，请稍后再试
         <span v-if="state.error" class="ml-2 text-xs opacity-70">{{ state.error }}</span>
       </p>
 
-      <div class="mb-3">
+      <div class="mb-4">
         <PoolTabs v-model="pool" :rows="state.rows" />
       </div>
 

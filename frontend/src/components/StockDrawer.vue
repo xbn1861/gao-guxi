@@ -77,7 +77,7 @@ const details = computed(() => {
       </div>
 
       <!-- 防陷阱因子 -->
-      <section class="mb-4 rounded border border-terminal-line bg-terminal-panel p-3">
+      <section class="mb-4 rounded-2xl bg-terminal-panel p-4">
         <h3 class="mb-2 text-sm font-medium text-terminal-gray">防陷阱因子</h3>
         <ul class="space-y-1.5">
           <li v-for="t in traps" :key="t.label" class="flex items-center justify-between gap-2 text-sm">
@@ -90,7 +90,7 @@ const details = computed(() => {
       </section>
 
       <!-- 四大门槛 -->
-      <section class="mb-4 rounded border border-terminal-line bg-terminal-panel p-3">
+      <section class="mb-4 rounded-2xl bg-terminal-panel p-4">
         <h3 class="mb-2 text-sm font-medium text-terminal-gray">四大门槛</h3>
         <div class="flex flex-wrap gap-2">
           <span
@@ -103,7 +103,7 @@ const details = computed(() => {
       </section>
 
       <!-- 打分明细 -->
-      <section class="rounded border border-terminal-line bg-terminal-panel p-3">
+      <section class="rounded-2xl bg-terminal-panel p-4">
         <h3 class="mb-2 flex items-center justify-between text-sm font-medium text-terminal-gray">
           <span>打分明细</span>
           <span class="text-terminal-gray">

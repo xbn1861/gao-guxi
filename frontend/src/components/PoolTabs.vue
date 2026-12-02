@@ -27,11 +27,11 @@ const counts = computed(() => {
     <button
       v-for="t in TABS"
       :key="t.key"
-      class="rounded border px-3 py-1.5 text-sm transition-colors"
+      class="rounded-full px-4 py-1.5 text-sm transition-all"
       :class="[
         modelValue === t.key
-          ? 'border-terminal-blue bg-terminal-blue/10 ' + t.color
-          : 'border-terminal-line text-terminal-gray hover:border-terminal-blue hover:text-terminal-gray',
+          ? 'bg-terminal-blue font-medium text-white'
+          : 'text-terminal-gray hover:text-terminal-blue',
       ]"
       @click="emit('update:modelValue', t.key)"
     >

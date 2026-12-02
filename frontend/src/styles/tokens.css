@@ -2,36 +2,67 @@
 @tailwind components;
 @tailwind utilities;
 
-/* docs/03-前端UI设计规范.md §2 色彩 token（CSS 变量备份，组件用 tailwind 类） */
+/* docs/03-前端UI设计规范.md §2 色彩 token —— Apple 风格设计语言
+   色板走 CSS 变量，跟随系统 prefers-color-scheme 自动切换深色/浅色主题 */
 
-/* 深色主题（默认）：深色金融终端配色 */
+/* 深色主题（默认）：Apple 纯黑底 + 系统色 */
 :root {
-  --bg: #0D1117;
-  --panel: #161B22;
-  --line: #30363D;
-  --red: #F85149;    /* 达标/上涨/高危/攒股池 */
-  --green: #3FB950;  /* ROE≥15%/下跌/低位 */
-  --gold: #D29922;   /* ROE≥10%/优质 */
-  --gray: #8B949E;   /* 未达标/中性/未入池 */
-  --orange: #F0883E; /* 区域银行/橙杠 */
-  --blue: #58A6FF;   /* 悬浮/链接/选中 */
+  --bg: #000000;
+  --panel: #1D1D1F;
+  --line: #424245;
+  --red: #FF6961;    /* 达标/上涨/高危/攒股池 */
+  --green: #30D158;  /* ROE≥15%/下跌/低位 */
+  --gold: #FFD60A;   /* ROE≥10%/优质 */
+  --gray: #86868B;   /* 未达标/中性/未入池（次级文字） */
+  --orange: #FF9F0A; /* 区域银行/橙杠 */
+  --blue: #2997FF;   /* 悬浮/链接/选中 */
+  --text: #F5F5F7;   /* 主文字 */
+  --panel-glass: rgba(29, 29, 31, 0.72);   /* 毛玻璃导航底色 */
 }
 
 /* 浅色主题：跟随系统 prefers-color-scheme 自动切换 */
 @media (prefers-color-scheme: light) {
   :root {
-    --bg: #F6F8FA;
-    --panel: #FFFFFF;
-    --line: #D0D7DE;
-    --red: #CF222E;
-    --green: #1A7F37;
-    --gold: #9A6700;
-    --gray: #57606A;
-    --orange: #BC4C00;
-    --blue: #0969DA;
+    --bg: #FFFFFF;
+    --panel: #F5F5F7;
+    --line: #E8E8ED;
+    --red: #D70015;
+    --green: #248A3D;
+    --gold: #B25000;
+    --gray: #6E6E73;
+    --orange: #C93400;
+    --blue: #0071E3;
+    --text: #1D1D1F;
+    --panel-glass: rgba(255, 255, 255, 0.72);
   }
 }
 
 html, body {
   background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text",
+               "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Apple 风格毛玻璃悬浮导航 */
+.glass-nav {
+  background: var(--panel-glass);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+}
+
+/* 圆角卡片：柔和阴影代替边框 */
+.card {
+  background: var(--panel);
+  border-radius: 18px;
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.08);
+}
+
+/* 表格行悬浮：蓝色 6% 淡染 */
+.row-hover {
+  transition: background-color 0.15s ease;
+}
+.row-hover:hover {
+  background: color-mix(in srgb, var(--blue) 6%, transparent);
 }

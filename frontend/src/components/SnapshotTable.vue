@@ -71,10 +71,10 @@ const view = computed(() => {
       <span class="text-xs opacity-70">（PB≤1 · PE≤15 · 换手≤1% · 股息≥5%）</span>
     </label>
 
-    <div class="overflow-x-auto rounded border border-terminal-line">
+    <div class="card overflow-x-auto">
       <table class="w-full min-w-[860px] border-collapse text-sm">
         <thead>
-          <tr class="bg-terminal-panel text-terminal-gray">
+          <tr class="text-terminal-gray">
             <th class="px-2 py-2 text-left font-normal">排名</th>
             <th class="px-2 py-2 text-left font-normal">代码/名称</th>
             <th class="px-2 py-2 text-left font-normal">Tag</th>
@@ -96,7 +96,7 @@ const view = computed(() => {
           <tr
             v-for="r in view"
             :key="r.symbol"
-            class="cursor-pointer border-t border-terminal-line hover:bg-terminal-blue/5"
+            class="row-hover cursor-pointer border-t border-terminal-line"
             @click="$emit('select', r)"
           >
             <td class="px-2 py-2 text-terminal-gray tabular-nums">{{ r.rank }}</td>
