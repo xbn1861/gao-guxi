@@ -7,12 +7,14 @@ defineProps({
 </script>
 
 <template>
-  <footer class="px-4 py-4">
-    <div class="mx-auto flex max-w-[1200px] flex-wrap items-center gap-x-4 gap-y-1 text-xs text-terminal-gray">
-      <span v-if="source">数据源：{{ source }}</span>
-      <span v-if="updatedAt">更新时间：{{ updatedAt }}</span>
-      <span v-if="note" class="opacity-80">{{ note }}</span>
-      <span class="ml-auto text-terminal-gold">数据仅供参考，不构成投资建议</span>
+  <footer class="px-4 pb-8 pt-2">
+    <div class="mx-auto flex max-w-[1200px] flex-col items-center gap-1.5 text-center">
+      <p class="text-[13px] font-medium text-terminal-gray">数据仅供参考，不构成投资建议</p>
+      <p class="text-[11px] text-terminal-gray opacity-60">
+        <template v-if="source">数据源 {{ source }}</template>
+        <template v-if="updatedAt"> · 更新时间 {{ updatedAt }}</template>
+        <template v-if="note"> · {{ note }}</template>
+      </p>
     </div>
   </footer>
 </template>

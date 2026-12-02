@@ -17,6 +17,8 @@
   --orange: #FF9F0A; /* 区域银行/橙杠 */
   --blue: #2997FF;   /* 悬浮/链接/选中 */
   --text: #F5F5F7;   /* 主文字 */
+  --grad-from: #2997FF;  /* 大标题渐变起 */
+  --grad-to: #64D2FF;    /* 大标题渐变止 */
   --panel-glass: rgba(29, 29, 31, 0.72);   /* 毛玻璃导航底色 */
 }
 
@@ -33,6 +35,8 @@
     --orange: #C93400;
     --blue: #0071E3;
     --text: #1D1D1F;
+    --grad-from: #0071E3;
+    --grad-to: #42A9F5;
     --panel-glass: rgba(255, 255, 255, 0.72);
   }
 }

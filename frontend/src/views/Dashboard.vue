@@ -39,9 +39,14 @@ onMounted(() => load())
     />
 
     <main class="mx-auto w-full max-w-[1200px] flex-1 px-6 pb-10">
-      <!-- Hero：Apple 风格大标题 -->
+      <!-- Hero：Apple 风格渐变大标题 -->
       <section class="pb-8 pt-12 text-center">
-        <h1 class="text-4xl font-semibold tracking-tight sm:text-5xl">A股高股息监测</h1>
+        <h1
+          class="bg-gradient-to-r bg-clip-text text-4xl font-semibold tracking-tight text-transparent sm:text-5xl"
+          style="background-image: linear-gradient(90deg, var(--grad-from), var(--grad-to))"
+        >
+          A股高股息监测
+        </h1>
         <p class="mx-auto mt-3 max-w-xl text-lg text-terminal-gray">
           攒股收息 · 每日收盘后自动更新，四大门槛逐股体检
         </p>
