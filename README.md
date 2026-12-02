@@ -2,17 +2,36 @@
 
 基于"攒股收息"策略的 A 股高股息每日监测看板：每个交易日收盘后自动拉取行情、财务与分红数据，按四大门槛筛选、打标、打分并分类展示。
 
-**纯静态架构**：无后端服务、无数据库运维、无消息推送、无人工复核。
-每天由 GitHub Actions 自动拉取数据并生成 `frontend/public/data.json`，托管平台自动重新部署。
-数据带日期缓存增量更新（`backend/cache/` 随仓库持久化）：财务/分红/现金流/PB 历史 TTL 5 天，
-日K 每天只补缺失日，全市场快照与 10Y 国债收益率每天各拉 1 次——单日网络请求量约为全量方案的 1/10。
-所有缓存读写经统一校验层（`backend/app/validator.py`）复核：完整性（必备列/行数/日期新鲜度/无重复）、
-准确度（价格为正、最高≥最低、收盘在高低区间内）、增量合并跨源一致性比对，
-不合格数据不写缓存、已缓存数据复核失败自动重新拉取。
+## 项目特性
+
+- **全自动**：GitHub Actions 每交易日 18:00 自动运行，数据更新即部署，零运维。
+- **纯静态**：无后端服务、无数据库、无消息推送，数据落成 `data.json` ＋静态托管。
+- **增量更新**：带日期缓存（`backend/cache/` 随仓库持久化），慢变数据 5 天一刷、日K 只补缺失日——单日网络请求量约为全量方案的 1/10。
+- **统一校验**：多源数据逐份复核（完整性＋准确度＋跨源一致性），不合格不落缓存。
+- **容错降级**：单源失败自动切换备用源，全部失败时页面友好提示，不崩溃。
+
+## 架构与每日流程
 
 ```
-数据源(AkShare 东财/新浪/同花顺主链 → baostock → Tushare 预留) → GitHub Actions(每交易日 18:00) → data.json → Vercel / Netlify / GitHub Pages
+数据源：AkShare(东财/新浪/同花顺) ── baostock ── Tushare(预留)
+   │ 全市场快照 1 次 → 预筛出候选池
+   ▼
+GitHub Actions(每交易日 18:00)
+   ├── 缓存层 cache.py     慢变数据 TTL 5 天 / 日K 只补缺失日
+   ├── 校验层 validator.py 完整性 + 准确度 + 跨源一致性，不合格不落缓存
+   ├── 计算引擎 snapshot.py 打标 / 打分 / 分类
+   ▼
+frontend/public/data.json ──► Vercel / Netlify / GitHub Pages 自动部署
 ```
+
+每个交易日 18:00 的执行流程：
+
+1. 拉取全市场快照（1 次调用），按四大门槛放宽版预筛出候选池（约 700 只）。
+2. 逐只候选做**增量更新**：财务/分红/现金流/PB历史命中缓存零请求，日K 只补缺失的 1~2 行；10Y 国债收益率全程 1 次。
+3. 全部数据经校验层复核后打标、打分、分类，生成 `data.json` 自动提交推送。
+4. 托管平台检测到 push，自动重新部署——无需任何人工操作。
+
+> 候选名单每天现算：新达标股票自动全量拉取并纳入监测，掉出者缓存保留（再达标时自动刷新），整条链路自愈。
 
 ## 文档导航
 
@@ -33,7 +52,8 @@
 ## 目录结构
 
 ```
-├── build_static.py                # ⭐ 一键静态化主脚本（拉取→打分→data.json）
+├── build_static.py                # ⭐ 一键静态化主脚本（增量拉取→校验→打分→data.json）
+├── populate_cache.py              # 缓存预填充脚本（本机手动运行，不进 Actions）
 ├── .github/workflows/
 │   └── daily_update.yml           # ⭐ 每交易日 18:00 自动更新 data.json
 ├── backend/app/                   # 计算引擎（fetcher/cleaner/scoring/classifier）
@@ -56,10 +76,9 @@
 1. 每周一至周五北京时间 18:00（UTC 10:00），GitHub Actions 自动运行 `python build_static.py`。
 2. **交易日过滤**：法定节假日（春节/国庆等）通过 AkShare 交易日历自动跳过，不产生空提交；
    日历接口失败或尚未覆盖当年时保守照常运行——宁可多跑，不漏跑。
-3. 脚本按缓存增量更新：快照与 10Y 国债各拉 1 次，慢变数据（财务/分红/现金流/PB历史）
-   命中缓存零请求，日K 只补缺失日；全部读写经校验层复核，生成 `frontend/public/data.json`
-   并自动 `git commit + push`（提交人显示为 github-actions[bot]）。
-4. 托管平台检测到 push，自动重新部署——无需任何人工操作。
+3. **增量更新 + 复核**：按「架构与每日流程」执行，生成 `frontend/public/data.json` 并自动
+   `git commit + push`（连同 `backend/cache/`，提交人显示为 github-actions[bot]）。
+4. 托管平台检测到 push，自动重新部署页面。
 5. **容错**：数据源失败时 `data.json` 写入 `status: "error"`，页面显示"今日数据拉取失败，请稍后再试"，不会崩溃。
 
 > ⚠️ GitHub Actions 定时任务可能有 15~30 分钟的调度延迟，属正常现象。
@@ -118,7 +137,7 @@ pnpm dev                          # http://localhost:5173
 ## 致谢
 
 - [AkShare](https://github.com/akfamily/akshare) — 行情、财务与分红数据主源
-- [baostock](http://www.baostock.com) — 行业映射、日K与财务备用数据源
+- [baostock](http://www.baostock.com) — 行业映射、估值历史、日K与财务数据源
 - [Tushare](https://github.com/waditu/tushare) — 数据兜底源
 
 ## 免责声明
