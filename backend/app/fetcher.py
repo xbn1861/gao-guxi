@@ -52,12 +52,69 @@ def _try_sources(providers: List[Tuple[str, Callable]], symbol: str
 
 # ---------- 全市场快照 ----------
 
-def fetch_spot() -> pd.DataFrame:
-    """全市场实时快照（东财）：代码/名称/最新价/动态PE/PB/换手率/总市值。"""
+SPOT_TX_MAP = {"code": "symbol", "name": "name", "zxj": "close",
+               "pe_ttm": "pe", "pn": "pb", "hsl": "turnover", "zsz": "total_mv"}
+
+
+def _spot_em() -> pd.DataFrame:
+    """东财 push2 全市场快照，单次尝试。
+
+    限流时原地重试只会延长封禁（push2 对 GitHub Actions 共享出口 IP
+    尤其敏感），失败直接切源，由 fetch_spot 决定回落顺序。
+    """
     import akshare as ak
-    df = _retry(ak.stock_zh_a_spot_em)
+    df = ak.stock_zh_a_spot_em()
     df = df.rename(columns=SPOT_COL_MAP)
     return df[[*SPOT_COL_MAP.values()]]
+
+
+def _spot_tx() -> pd.DataFrame:
+    """腾讯全市场快照（东财被限流时的备用源）。
+
+    腾讯列名：zxj最新价 pe_ttm市盈率 pn市净率 hsl换手率 zsz总市值(亿)；
+    缺失值以 '-' 返回，统一数值化成 NaN。
+    """
+    import akshare as ak
+    df = ak.stock_zh_a_spot_tx()
+    # 先取子集再重命名：腾讯源另有 turnover(成交量) 列，直接重命名会产生重名列
+    df = df[[*SPOT_TX_MAP.keys()]].rename(columns=SPOT_TX_MAP)
+    df["symbol"] = df["symbol"].astype(str).str[-6:]   # 'sh600519' → '600519'
+    for col in ("close", "pe", "pb", "turnover", "total_mv"):
+        df[col] = pd.to_numeric(df[col], errors="coerce")
+    df["total_mv"] = df["total_mv"] * 1e8              # 亿 → 元，对齐东财口径
+    return df[[*SPOT_COL_MAP.values()]]
+
+
+def _spot_industry_map() -> dict:
+    from . import baostock_source
+    return baostock_source.industry_map()
+
+
+def fetch_spot() -> pd.DataFrame:
+    """全市场实时快照（东财→腾讯双源）：代码/名称/最新价/PE/PB/换手率/总市值 + 行业。
+
+    两家快照接口都不含行业列，行业来自 baostock 全市场行业映射（一次调用）；
+    映射失败时行业降级为空字符串，行业黑名单过滤自然放行，不中断整表。
+    """
+    df = None
+    for name, fn in (("东财", _spot_em), ("腾讯", _spot_tx)):
+        try:
+            df = fn()
+            if df is not None and not df.empty:
+                log.info("全市场快照源[%s] %d 只", name, len(df))
+                break
+            log.warning("数据源[%s] 全市场快照为空", name)
+        except Exception as e:
+            log.warning("数据源[%s] 全市场快照失败: %s", name, e)
+    if df is None or df.empty:
+        raise RuntimeError("全市场快照全源失败（东财/腾讯）")
+    try:
+        ind = _spot_industry_map()
+    except Exception as e:
+        log.warning("行业映射失败（行业黑名单降级放行）: %s", e)
+        ind = {}
+    df["industry"] = df["symbol"].map(lambda s: ind.get(s, "")) if ind else ""
+    return df
 
 
 # ---------- 个股日K ----------
@@ -178,9 +235,9 @@ def _cf_baostock(symbol: str):
 # ---------- 估值历史（PB 分位） ----------
 
 def fetch_pb_history(symbol: str) -> Tuple[Optional[pd.DataFrame], Optional[str]]:
-    """个股估值历史（乐呋乐股）：trade_date/pe/pb/dv_ratio 等，用于 PB 分位。"""
+    """个股估值历史（乐咕乐股）：trade_date/pe/pb/dv_ratio 等，用于 PB 分位。"""
     import akshare as ak
-    return _try_sources([("乐呋乐股", lambda s: _retry(ak.stock_a_indicator_lg, symbol=s))],
+    return _try_sources([("乐咕乐股", lambda s: _retry(ak.stock_a_indicator_lg, symbol=s))],
                         symbol)
 
 

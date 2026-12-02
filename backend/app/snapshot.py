@@ -65,7 +65,7 @@ def build_metrics(r: pd.Series, now: pd.Timestamp, params: dict) -> scoring.Metr
         pb_percentile=pb_pct,
         div_gap_count=div["div_gap_count"],
         no_recent_dividend=div["no_recent_dividend"],
-        is_bank="银行" in industry,
+        is_bank=("银行" in industry or "货币金融服务" in industry),
     )
 
 
@@ -77,14 +77,18 @@ def build_snapshot(trade_day: date = None, save: bool = True) -> pd.DataFrame:
     params = load_params(refresh=True)
     now = pd.Timestamp.now()
     spot = fetcher.fetch_spot()
-    # 预筛：放宽阈值（来自参数）+ 行业黑名单，控制逐股拉取的候选量
+    # 预筛：放宽阈值（来自参数）+ 行业黑名单，控制逐股拉取的候选量。
+    # 黑名单按关键词包含匹配：行业名可能来自东财（"造纸"）或 baostock
+    # 证监会分类（"C22造纸及纸制品业"），精确匹配跨口径会失效。
     blacklist = set(params.get("vetoes", {}).get("industry_blacklist", []))
     pf = params.get("prefilter", {})
+    ind = spot["industry"].fillna("")
+    blacklisted = ind.apply(lambda x: any(k in x for k in blacklist))
     cand = spot[
         (spot["pb"].fillna(9) <= pf.get("pb_max", 1.3))
         & (spot["pe"].fillna(999) <= pf.get("pe_max", 25.0))
         & (spot["turnover"].fillna(9) <= pf.get("turnover_max", 1.5))
-        & (~spot["industry"].isin(blacklist))
+        & (~blacklisted)
     ]
     if pf.get("skip_st", True):
         cand = cand[~cand["name"].str.contains("ST")]

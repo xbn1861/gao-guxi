@@ -40,6 +40,26 @@ def to_bs_code(symbol: str) -> str:
     return f"sh.{s}"
 
 
+def industry_map() -> dict:
+    """全市场行业映射 {'601398': '银行'}，一次调用拿全量；失败返回 {}。
+
+    行业黑名单过滤与 is_bank 判断依赖该映射（东财/腾讯全市场快照
+    均不含行业列）；失败时由 fetch_spot 优雅降级为空行业。
+    """
+    bs = _api()
+    if bs is None:
+        return {}
+    try:
+        df = _get_data(bs.query_stock_industry())
+    except Exception as e:
+        log.debug("baostock industry_map 失败: %s", e)
+        return {}
+    if df is None or df.empty:
+        return {}
+    return {str(c).split(".")[-1]: str(i)
+            for c, i in zip(df["code"], df["industry"]) if c}
+
+
 def _api():
     """惰性登录；未安装 baostock 或登录失败返回 None（主流程静默回落）。"""
     global _bs, _FAIL
@@ -61,6 +81,18 @@ def _api():
                     _bs = _FAIL
                     return None
     return _bs
+
+
+def _get_data(rs) -> pd.DataFrame:
+    """baostock ResultData → DataFrame。
+
+    不用 rs.get_data()：其内部分页拼接依赖 df.append（pandas 2.0 已移除），
+    会 AttributeError。改走官方游标 API 逐行取数，兼容新旧 pandas。
+    """
+    rows = []
+    while (rs.error_code == "0") and rs.next():
+        rows.append(rs.get_row_data())
+    return pd.DataFrame(rows, columns=list(rs.fields))
 
 
 def _year_window(key: str, default: int) -> int:
@@ -101,14 +133,14 @@ def financial(symbol: str, year_window: Optional[int] = None) -> Optional[pd.Dat
     roe_map, debt_map, growth_map = {}, {}, {}
     try:
         for y in _recent_years(n):
-            df = bs.query_profit_data(code=code, year=y, quarter=4).get_data()
+            df = _get_data(bs.query_profit_data(code=code, year=y, quarter=4))
             if df is not None and not df.empty:
                 roe_map[y] = str(df.iloc[0].get("roeAvg", "")) or None
         for y in _recent_years(2):
-            df = bs.query_balance_data(code=code, year=y, quarter=4).get_data()
+            df = _get_data(bs.query_balance_data(code=code, year=y, quarter=4))
             if df is not None and not df.empty:
                 debt_map[y] = str(df.iloc[0].get("assetLiabilityRatio", "")) or None
-            df = bs.query_growth_data(code=code, year=y, quarter=4).get_data()
+            df = _get_data(bs.query_growth_data(code=code, year=y, quarter=4))
             if df is not None and not df.empty:
                 growth_map[y] = str(df.iloc[0].get("YOYNI", "")) or None
     except Exception as e:
@@ -130,7 +162,8 @@ def cashflow(symbol: str, year_window: Optional[int] = None) -> Optional[pd.Data
     frames = []
     try:
         for y in _recent_years(n):
-            df = bs.query_cashflow_data(code=to_bs_code(symbol), year=y, quarter=4).get_data()
+            df = _get_data(bs.query_cash_flow_data(code=to_bs_code(symbol), year=y,
+                                                   quarter=4))
             if df is not None and not df.empty:
                 frames.append(df)
     except Exception as e:
@@ -155,8 +188,8 @@ def dividend(symbol: str, year_window: Optional[int] = None) -> Optional[pd.Data
     frames = []
     try:
         for y in _recent_years(n):
-            df = bs.query_dividend_data(code=to_bs_code(symbol), year=y,
-                                        yearType="operate").get_data()
+            df = _get_data(bs.query_dividend_data(code=to_bs_code(symbol), year=y,
+                                                  yearType="operate"))
             if df is not None and not df.empty:
                 frames.append(df)
     except Exception as e:
@@ -177,10 +210,10 @@ def history(symbol: str, start: str, end: str) -> Optional[pd.DataFrame]:
     if bs is None:
         return None
     try:
-        df = bs.query_history_k_data_plus(
+        df = _get_data(bs.query_history_k_data_plus(
             to_bs_code(symbol), "date,high,low,close",
             start_date=start, end_date=end, frequency="d",
-            adjustflag="2").get_data()   # adjustflag: 1后复权 2前复权 3不复权
+            adjustflag="2"))   # adjustflag: 1后复权 2前复权 3不复权
     except Exception as e:
         log.debug("baostock history %s 失败: %s", symbol, e)
         return pd.DataFrame()
