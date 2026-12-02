@@ -28,7 +28,7 @@ def build_metrics(r: pd.Series, now: pd.Timestamp, params: dict) -> scoring.Metr
     price = float(r["close"]) if pd.notna(r["close"]) else 0.0
 
     ttl_f = params.get("cache", {}).get("fundamental_ttl_days", 5)
-    ttl_p = params.get("cache", {}).get("price_ttl_days", 0)
+    ttl_pb = params.get("cache", {}).get("pb_hist_ttl_days", 5)
 
     # 多源：分红、财务、现金流（净现比/FCF覆盖的数据来源）——带 TTL 缓存
     div_df = cache.get_df("dividend", symbol,
@@ -43,21 +43,24 @@ def build_metrics(r: pd.Series, now: pd.Timestamp, params: dict) -> scoring.Metr
     ratios = cleaner.financial_ratios(fin_df)
     ocf_to_np, fcf_cover = cleaner.cashflow_metrics(cash_df)
 
-    # 估值历史 → PB 分位（防价值陷阱）——当日缓存（收盘价每天变）
+    # 估值历史 → PB 分位（防价值陷阱）——PB 分位是慢变量，5 天 TTL 足够
     pb_hist = cache.get_df("pb_hist", symbol,
-                           lambda: fetcher.fetch_pb_history(symbol)[0], ttl_p)
+                           lambda: fetcher.fetch_pb_history(symbol)[0], ttl_pb)
     pb_val = float(r["pb"]) if pd.notna(r["pb"]) else None
     pct_rule = params.get("pb_percentile", {})
     pb_pct = cleaner.pb_percentile(pb_hist, pb_val,
                                    window_years=pct_rule.get("window_years", 5))
 
-    # 位置%：多源失败 → None——当日缓存
+    # 位置%：多源失败 → None——增量缓存（每天只补缺失日，不重拉全段历史）
     try:
-        hist = cache.get_df("kline", symbol,
-                            lambda: fetcher.fetch_hist(
-                                symbol,
-                                (now - pd.Timedelta(days=400)).strftime("%Y%m%d"),
-                                now.strftime("%Y%m%d")), ttl_p)
+        full_start = (now - pd.Timedelta(days=400)).strftime("%Y-%m-%d")
+        hist = cache.get_df_incremental(
+            "kline", symbol,
+            lambda s, e: fetcher.fetch_hist(
+                symbol, s.replace("-", "") if s else full_start,
+                e.replace("-", "")),
+            date_col="日期",
+            max_stale_days=params.get("cache", {}).get("kline_max_stale_days", 30))
         pos = cleaner.price_position(hist)
     except Exception:
         pos = None
@@ -108,6 +111,8 @@ def build_snapshot(trade_day: date = None, save: bool = True) -> pd.DataFrame:
         cand = cand[~cand["name"].str.contains("ST")]
     log.info("预筛候选 %d / %d 只", len(cand), len(spot))
 
+    teny = fetcher.fetch_10y_yield(          # 全程只需调一次（宏观慢变量）
+        params.get("display", {}).get("teny_fallback", 2.0))
     rows = []
     interval = float(params.get("fetcher", {}).get("symbol_interval", 0.3))
     for _, r in cand.iterrows():
@@ -123,8 +128,6 @@ def build_snapshot(trade_day: date = None, save: bool = True) -> pd.DataFrame:
         tags, alerts = classifier.build_tags(m, params)
         pool, pool_reason = classifier.classify(m, gates, params)
         advice = classifier.position_advice(pool, m.price_position, params)
-        teny = fetcher.fetch_10y_yield(
-            params.get("display", {}).get("teny_fallback", 2.0))
         spread = round(m.dividend_yield - teny, 2) if m.dividend_yield is not None else None
         rows.append({
             "trade_date": trade_day or date.today(), "symbol": m.symbol, "name": m.name,

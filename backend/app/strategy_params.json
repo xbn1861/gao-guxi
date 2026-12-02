@@ -1,5 +1,5 @@
 {
- "version": "2.2",
+ "version": "2.3",
  "description": "攒股收息策略参数：所有门槛/权重/阈值集中于此，修改后无需改代码，重跑即生效；cache 段为数据缓存 TTL（天）",
  "gates": [
   {
@@ -416,6 +416,7 @@
  },
  "cache": {
   "fundamental_ttl_days": 5,
-  "price_ttl_days": 0
+  "pb_hist_ttl_days": 5,
+  "kline_max_stale_days": 30
  }
 }

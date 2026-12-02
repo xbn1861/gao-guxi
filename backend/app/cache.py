@@ -10,7 +10,7 @@
 """
 import json
 import logging
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Callable, Optional
 
@@ -19,6 +19,15 @@ import pandas as pd
 log = logging.getLogger(__name__)
 
 CACHE_DIR = Path(__file__).resolve().parent.parent / "cache"   # backend/cache/
+
+
+def _write(path: Path, df: pd.DataFrame) -> None:
+    """写入缓存文件（today 日期戳 + rows）。"""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    # to_json 处理 numpy 类型与 NaN→null，round-trip 后 cleaner 层按列名容错读取
+    rows = json.loads(df.to_json(orient="records", force_ascii=False))
+    path.write_text(json.dumps({"date": date.today().isoformat(), "rows": rows},
+                               ensure_ascii=False), encoding="utf-8")
 
 
 def get_df(kind: str, symbol: str, fetch_fn: Callable,
@@ -42,11 +51,51 @@ def get_df(kind: str, symbol: str, fetch_fn: Callable,
     if df is None or df.empty:
         return df
     try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        # to_json 处理 numpy 类型与 NaN→null，round-trip 后 cleaner 层按列名容错读取
-        rows = json.loads(df.to_json(orient="records", force_ascii=False))
-        path.write_text(json.dumps({"date": date.today().isoformat(), "rows": rows},
-                                   ensure_ascii=False), encoding="utf-8")
+        _write(path, df)
+    except Exception as e:
+        log.warning("缓存写入失败[%s/%s]: %s", kind, symbol, e)
+    return df
+
+
+def get_df_incremental(kind: str, symbol: str, fetch_fn: Callable,
+                       date_col: str, max_stale_days: int = 30) -> Optional[pd.DataFrame]:
+    """按日期增量合并的缓存（日K类：每天只补缺失日，不重拉全段历史）。
+
+    fetch_fn(start, end) -> df：start 为 'YYYY-MM-DD' 或 None（None=全量窗口）。
+    - 缓存存在且距今天数 <= max_stale_days：只拉「缓存最新日期次日 → 今天」的缺失区间，
+      与缓存按 date_col 去重（保留新源）合并后写回——每次增量只拉 1~2 行；
+    - 缓存缺失/过期/坏文件：fetch_fn(None, today) 全量拉取后写入。
+    """
+    path = CACHE_DIR / kind / f"{symbol}.json"
+    today = date.today().isoformat()
+    if path.exists():
+        try:
+            raw = json.loads(path.read_text(encoding="utf-8"))
+            cached = pd.DataFrame.from_records(raw["rows"])
+            age = (date.today() - date.fromisoformat(raw["date"])).days
+            if age <= max_stale_days and not cached.empty and date_col in cached.columns:
+                last = str(cached[date_col].max())[:10]
+                start = (date.fromisoformat(last) + timedelta(days=1)).isoformat()
+                try:
+                    new = fetch_fn(start, today)
+                except Exception as e:
+                    # 增量失败用旧缓存兜底，绝不回退全量重拉（全量是封禁来源）
+                    log.warning("增量拉取失败[%s/%s]，用缓存兜底: %s", kind, symbol, e)
+                    return cached
+                if new is None or new.empty:
+                    return cached
+                merged = (pd.concat([cached, new], ignore_index=True)
+                          .drop_duplicates(subset=[date_col], keep="last")
+                          .sort_values(date_col))
+                _write(path, merged)
+                return merged
+        except Exception:
+            pass  # 坏缓存 → 走全量
+    df = fetch_fn(None, today)
+    if df is None or df.empty:
+        return df
+    try:
+        _write(path, df)
     except Exception as e:
         log.warning("缓存写入失败[%s/%s]: %s", kind, symbol, e)
     return df
