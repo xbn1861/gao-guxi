@@ -22,7 +22,6 @@ const COLUMNS = [
   { key: 'spread', label: '利差', hide: 'hidden xl:table-cell' },
   { key: 'cont_div_years', label: '连续分红', hide: '' },
   { key: 'div_yoy', label: '分红同比', hide: 'hidden md:table-cell' },
-  { key: 'score_total', label: '得分', hide: '' },
 ]
 
 function setSort(key) {
@@ -81,6 +80,13 @@ const view = computed(() => {
               <span v-if="sortKey === c.key" class="text-terminal-blue">{{ sortDir === -1 ? '↓' : '↑' }}</span>
             </th>
             <th class="hidden md:table-cell px-2 py-2 text-left font-normal">位置%</th>
+            <th
+              class="cursor-pointer select-none whitespace-nowrap px-2 py-2 text-right font-normal hover:text-terminal-blue"
+              @click="setSort('score_total')"
+            >
+              得分
+              <span v-if="sortKey === 'score_total'" class="text-terminal-blue">{{ sortDir === -1 ? '↓' : '↑' }}</span>
+            </th>
             <th class="px-2 py-2 text-left font-normal">Tag</th>
           </tr>
         </thead>
