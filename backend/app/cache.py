@@ -7,6 +7,8 @@
   ttl=5 表示 5 天内有效（财务/分红类，季度级慢变数据）。
 - GitHub Actions 运行器无状态：缓存目录随仓库提交持久化（workflow 提交步骤带上 cache/），
   每天只增量补写过期的股票，其余走本地缓存——速度和限流压力都大幅下降。
+- 负缓存：某只股票全源失败/校验失败时写入 <symbol>.miss.json 记忆（默认 5 天），
+  期间跳过整条源链不再白拉（每次重试 4-5 源 × 3 次重试 × 等待，单股可达分钟级）。
 """
 import json
 import logging
@@ -22,6 +24,8 @@ log = logging.getLogger(__name__)
 
 CACHE_DIR = Path(__file__).resolve().parent.parent / "cache"   # backend/cache/
 
+MISS_TTL_DAYS = 5   # 负缓存：全源失败/校验失败的记忆天数（过期后重新尝试拉取）
+
 
 def _write(path: Path, df: pd.DataFrame) -> None:
     """写入缓存文件（today 日期戳 + rows）。"""
@@ -30,6 +34,31 @@ def _write(path: Path, df: pd.DataFrame) -> None:
     rows = json.loads(df.to_json(orient="records", force_ascii=False))
     path.write_text(json.dumps({"date": date.today().isoformat(), "rows": rows},
                                ensure_ascii=False), encoding="utf-8")
+
+
+def _miss_path(kind: str, symbol: str) -> Path:
+    return CACHE_DIR / kind / f"{symbol}.miss.json"
+
+
+def _write_miss(kind: str, symbol: str, reason: str) -> None:
+    """写入负缓存标记：该股本次全源未取到可用数据，miss_ttl_days 内跳过重拉。"""
+    p = _miss_path(kind, symbol)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps({"date": date.today().isoformat(), "reason": reason},
+                            ensure_ascii=False), encoding="utf-8")
+
+
+def miss_cached(kind: str, symbol: str, ttl_days: int) -> bool:
+    """负缓存命中：近期已知取不到数据的股票，跳过整条源链。"""
+    p = _miss_path(kind, symbol)
+    if not p.exists():
+        return False
+    try:
+        raw = json.loads(p.read_text(encoding="utf-8"))
+        age = (date.today() - date.fromisoformat(str(raw.get("date"))[:10])).days
+        return age <= ttl_days
+    except Exception:
+        return False
 
 
 def get_df(kind: str, symbol: str, fetch_fn: Callable,
@@ -64,6 +93,12 @@ def get_df(kind: str, symbol: str, fetch_fn: Callable,
                         fallback = cached
         except Exception:
             pass  # 坏缓存视为未命中
+    # 负缓存命中：近期已知取不到，跳过整条源链（宁可回落旧数据/空，不白烧限流额度）
+    if miss_cached(kind, symbol, MISS_TTL_DAYS):
+        if fallback is not None:
+            log.info("负缓存命中[%s/%s]，跳过拉取回退旧缓存", kind, symbol)
+            return fallback
+        return None
     try:
         df = fetch_fn()
     except Exception as e:
@@ -75,12 +110,15 @@ def get_df(kind: str, symbol: str, fetch_fn: Callable,
         if fallback is not None:
             log.warning("拉取为空[%s/%s]，回退过期缓存", kind, symbol)
             return fallback
+        _write_miss(kind, symbol, "全源返回空")
         return df
     ok, issues = validator.validate_df(kind, df)
     if not ok:
-        # 校验失败：数据不写缓存（避免脏数据长期污染），本次照常返回由上层降级
+        # 校验失败：数据不写缓存（避免脏数据长期污染），本次照常返回由上层降级；
+        # 同时记负缓存——该源链短期内拉不到合格数据，别下次再整条重试
         log.warning("拉取数据校验失败[%s/%s]: %s → 不写入缓存",
                     kind, symbol, "; ".join(issues))
+        _write_miss(kind, symbol, "校验失败: " + "; ".join(issues))
         return df
     try:
         _write(path, df)
