@@ -42,13 +42,18 @@
 
 ## 数据更新机制（全自动）
 
-1. 每周一至周五北京时间 18:00，GitHub Actions 自动运行 `python build_static.py`。
-2. 脚本实时拉取数据、计算打分，生成 `frontend/public/data.json` 并自动 `git commit + push`。
-3. 托管平台检测到 push，自动重新部署——无需任何人工操作。
-4. **容错**：数据源失败时 `data.json` 写入 `status: "error"`，页面显示"今日数据拉取失败，请稍后再试"，不会崩溃。
+**启用方式：把项目 push 到 GitHub 即可，零配置。** `.github/workflows/daily_update.yml` 自动生效：
 
-> ⚠️ GitHub Actions 定时任务可能有 15~30 分钟的调度延迟，属正常现象。也可在仓库
-> Actions 页面手动点击 "Run workflow" 立即更新。
+1. 每周一至周五北京时间 18:00（UTC 10:00），GitHub Actions 自动运行 `python build_static.py`。
+2. **交易日过滤**：法定节假日（春节/国庆等）通过 AkShare 交易日历自动跳过，不产生空提交；
+   日历接口失败或尚未覆盖当年时保守照常运行——宁可多跑，不漏跑。
+3. 脚本实时拉取数据、计算打分，生成 `frontend/public/data.json` 并自动 `git commit + push`
+   （提交人显示为 github-actions[bot]）。
+4. 托管平台检测到 push，自动重新部署——无需任何人工操作。
+5. **容错**：数据源失败时 `data.json` 写入 `status: "error"`，页面显示"今日数据拉取失败，请稍后再试"，不会崩溃。
+
+> ⚠️ GitHub Actions 定时任务可能有 15~30 分钟的调度延迟，属正常现象。
+> �to 想立即更新：仓库 **Actions → 每日数据更新 → Run workflow** 手动触发，无需等定时。
 
 ## 本地开发
 
