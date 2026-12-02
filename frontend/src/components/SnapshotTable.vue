@@ -4,12 +4,14 @@ import PositionBar from './PositionBar.vue'
 import ScoreBadge from './ScoreBadge.vue'
 import TagChip from './TagChip.vue'
 
-const props = defineProps({ rows: { type: Array, required: true } })
+const props = defineProps({
+  rows: { type: Array, required: true },
+  onlyPass: { type: Boolean, default: false },  // 仅看四大门槛全达标（状态在 Dashboard）
+})
 defineEmits(['select'])
 
 const sortKey = ref('score_total')
 const sortDir = ref(-1)          // -1 降序（默认分数降序），1 升序
-const onlyPass = ref(false)      // 仅看四大门槛全达标
 
 const COLUMNS = [
   { key: 'close', label: '现价', hide: 'hidden lg:table-cell' },
@@ -47,7 +49,7 @@ function spreadClass(v) {
 
 const view = computed(() => {
   let list = [...props.rows]
-  if (onlyPass.value) list = list.filter(r => r.gate_fail_cnt === 0)
+  if (props.onlyPass) list = list.filter(r => r.gate_fail_cnt === 0)
   const k = sortKey.value
   const dir = sortDir.value
   list.sort((a, b) => {
@@ -64,13 +66,6 @@ const view = computed(() => {
 
 <template>
   <div>
-    <!-- 门槛过滤条 -->
-    <label class="mb-2 flex items-center gap-2 text-sm text-terminal-gray">
-      <input v-model="onlyPass" type="checkbox" class="accent-terminal-red" />
-      仅看四大门槛全达标
-      <span class="text-xs opacity-70">（PB≤1 · PE≤15 · 换手≤1% · 股息≥5%）</span>
-    </label>
-
     <div class="card overflow-x-auto">
       <table class="w-full min-w-[860px] border-collapse text-sm">
         <thead>
