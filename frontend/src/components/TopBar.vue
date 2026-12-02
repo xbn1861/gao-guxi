@@ -12,7 +12,7 @@ const emit = defineEmits(['refresh'])
   <header class="border-b border-terminal-line bg-terminal-panel px-4 py-3">
     <div class="mx-auto flex max-w-[1600px] flex-wrap items-center gap-x-5 gap-y-2">
       <div class="flex items-center gap-2">
-        <span class="text-lg">�06</span>
+        <span class="text-lg">📈</span>
         <span class="font-semibold tracking-wide">A股高股息监测</span>
         <span class="rounded border border-terminal-line px-1.5 text-[11px] text-terminal-gray">攒股收息</span>
       </div>
