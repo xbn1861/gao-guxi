@@ -48,7 +48,7 @@ onMounted(() => load())
           A股高股息监测
         </h1>
         <p class="mx-auto mt-3 max-w-xl text-lg text-terminal-gray">
-          攒股收息 · 每日收盘后自动更新，四大门槛逐股体检
+          攒股收息 · 每日更新 · 逐股体检
         </p>
       </section>
 
