@@ -49,7 +49,7 @@ jobs:
             git push
           fi
 
-# ─�\
+# -------------------------------------------------------------
 # 可选：如果用 GitHub Pages 部署，把上面的「提交并推送」步骤之后的
 # 内容替换为下面的 job（前端构建并发布到 gh-pages 分支）：
 #
@@ -73,4 +73,4 @@ jobs:
 #          github_token: ${{ secrets.GITHUB_TOKEN }}
 #          publish_dir: frontend/dist
 #          force_orphan: true
-# ─�\
+# -------------------------------------------------------------
