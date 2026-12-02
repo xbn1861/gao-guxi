@@ -3,6 +3,8 @@
 @tailwind utilities;
 
 /* docs/03-前端UI设计规范.md §2 色彩 token（CSS 变量备份，组件用 tailwind 类） */
+
+/* 深色主题（默认）：深色金融终端配色 */
 :root {
   --bg: #0D1117;
   --panel: #161B22;
@@ -13,6 +15,21 @@
   --gray: #8B949E;   /* 未达标/中性/未入池 */
   --orange: #F0883E; /* 区域银行/橙杠 */
   --blue: #58A6FF;   /* 悬浮/链接/选中 */
+}
+
+/* 浅色主题：跟随系统 prefers-color-scheme 自动切换 */
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #F6F8FA;
+    --panel: #FFFFFF;
+    --line: #D0D7DE;
+    --red: #CF222E;
+    --green: #1A7F37;
+    --gold: #9A6700;
+    --gray: #57606A;
+    --orange: #BC4C00;
+    --blue: #0969DA;
+  }
 }
 
 html, body {
