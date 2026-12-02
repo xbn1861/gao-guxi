@@ -1,7 +1,10 @@
 name: 每日数据更新
 
-# 纯静态架构：交易日收盘后拉取实时数据 → 打分 → 生成 frontend/public/data.json → 提交推送。
-# 托管平台（Vercel/Netlify/GitHub Pages）检测到 push 后自动重新部署。
+# 纯静态架构：交易日收盘后增量更新缓存 → 打分 → 生成 frontend/public/data.json → 提交 main。
+# Pages 源 = 「Deploy from a branch: gh-pages / root」：本 workflow 重建前端并推送到 gh-pages 分支，
+# GitHub 检测到 gh-pages push 后自动重新部署页面（不使用 deploy-pages）。
+# 接口限流兜底：build_static.py 失败时保留仓库既有 data.json，页面继续展示既有数据。
+# 铁律：Actions 任何失败都不得污染 gh-pages 分支——数据非正常状态绝不推送。
 
 on:
   schedule:
@@ -76,29 +79,17 @@ jobs:
           fi
 
   # -------------------------------------------------------------
-  # GitHub Pages 部署：首次使用前，需在仓库 Settings → Pages → Source
-  # 选 "GitHub Actions"。此后每次数据更新完成都会自动重新部署页面。
+  # 更新 gh-pages 分支：Pages 源 = 「Deploy from a branch: gh-pages / root」。
+  # 用最新 data.json 重建前端并推送到 gh-pages，GitHub 自动重新部署页面。
   # -------------------------------------------------------------
-  deploy-pages:
+  update-pages:
     needs: build
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: 拉取最新代码
         uses: actions/checkout@v4
         with:
           ref: main   # 拉取 build job 刚推送的最新 data.json
-
-      - name: 安装 pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          version: '10'
 
       - name: 安装 Node
         uses: actions/setup-node@v4
@@ -106,23 +97,32 @@ jobs:
           node-version: '22'
 
       - name: 安装依赖
-        run: pnpm install
+        run: npm install
         working-directory: frontend
 
       - name: 构建前端
-        run: pnpm build
+        run: npm run build
         working-directory: frontend
         env:
           VITE_BASE: /gao-guxi/
 
-      - name: 配置 Pages
-        uses: actions/configure-pages@v5
-
-      - name: 上传构建产物
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: frontend/dist
-
-      - name: 发布
-        id: deployment
-        uses: actions/deploy-pages@v4
+      - name: 推送到 gh-pages 分支
+        run: |
+          # 保险：data.json 非 ok（error/空数据）时不推 gh-pages，页面保持既有展示
+          status=$(python3 -c "import json; print(json.load(open('frontend/public/data.json')).get('status','error'))")
+          rows=$(python3 -c "import json; print(len(json.load(open('frontend/public/data.json')).get('rows', [])))")
+          echo "data.json status=$status rows=$rows"
+          if [ "$status" != "ok" ] || [ "$rows" = "0" ]; then
+            echo "数据非正常状态，跳过 gh-pages 更新，页面保持既有展示"
+            exit 0
+          fi
+          mkdir -p publish
+          cp -r frontend/dist/* publish/
+          touch publish/.nojekyll
+          cd publish
+          git init -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "🚀 Pages 更新 $(TZ=Asia/Shanghai date +%F)"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" gh-pages
