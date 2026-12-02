@@ -53,7 +53,7 @@
 5. **容错**：数据源失败时 `data.json` 写入 `status: "error"`，页面显示"今日数据拉取失败，请稍后再试"，不会崩溃。
 
 > ⚠️ GitHub Actions 定时任务可能有 15~30 分钟的调度延迟，属正常现象。
-> 💡 想立即更新：仓库 **Actions → 每日数据更新 → Run workflow** 手动触发，无需等定时。
+> �c 想立即更新：仓库 **Actions → 每日数据更新 → Run workflow** 手动触发，无需等定时。
 
 ## 本地开发
 
@@ -74,7 +74,7 @@ pnpm dev                          # http://localhost:5173
 
 ## 部署（三选一，全免费）
 
-### 方案 A：Vercel（推荐，最简单）
+### 方案 A：Vercel（备选，最简单）
 
 1. 把整个项目 push 到 GitHub 仓库。
 2. 打开 [vercel.com](https://vercel.com)，用 GitHub 账号登录，点 **Add New → Project**。
@@ -90,15 +90,15 @@ pnpm dev                          # http://localhost:5173
    - **Root directory（可选）**：留空即可
 3. 点 **Deploy site**，完成。每天自动更新。
 
-### 方案 C：GitHub Pages
+### 方案 C：GitHub Pages（已预配置，推荐）
 
-1. 仓库 **Settings → Pages → Build and deployment → Source** 选 **GitHub Actions**。
-2. 把 `.github/workflows/daily_update.yml` 末尾注释里的 `deploy-pages` job 取消注释，
-   并把其中 `VITE_BASE: /<你的仓库名>/` 改成实际仓库名。
-3. 推送后，每天数据更新完会自动构建前端并发布到 Pages。
+1. 仓库 **Settings → Pages → Build and deployment → Source** 选 **GitHub Actions**（只需做一次）。
+2. 打开 **Actions → 每日数据更新 → Run workflow → 绿色 Run workflow 按钮**，手动跑一次。
+3. 完成后访问 `https://<用户名>.github.io/<仓库名>/` 即可。
+   以后每个交易日 18:00 数据更新完会自动重新部署页面。
 
-> 💡 GitHub Pages 是子路径部署（`用户名.github.io/仓库名/`），必须设置 `VITE_BASE`，
-> 否则页面白屏。Vercel/Netlify 是根路径部署，不需要。
+> 💡 workflow 里的 `deploy-pages` job 已预配置好 `VITE_BASE: /gao-guxi/`（GitHub Pages 是子路径
+> 部署 `用户名.github.io/仓库名/`，必须设置，否则页面白屏）。Vercel/Netlify 是根路径部署，不需要。
 
 ## 免责声明
 

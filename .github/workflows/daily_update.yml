@@ -75,28 +75,56 @@ jobs:
             git push
           fi
 
-# -------------------------------------------------------------
-# 可选：如果用 GitHub Pages 部署，把上面的「提交并推送」步骤之后的
-# 内容替换为下面的 job（前端构建并发布到 gh-pages 分支）：
-#
-#  deploy-pages:
-#    needs: build
-#    runs-on: ubuntu-latest
-#    steps:
-#      - uses: actions/checkout@v4
-#      - uses: pnpm/action-setup@v4
-#        with: { pnpm-version: 11 }
-#      - uses: actions/setup-node@v4
-#        with: { node-version: 22, cache: pnpm, cache-dependency-path: frontend/pnpm-lock.yaml }
-#      - run: pnpm install --frozen-lockfile
-#        working-directory: frontend
-#      - run: pnpm build
-#        working-directory: frontend
-#        env:
-#          VITE_BASE: /<你的仓库名>/   # 仓库名 = GitHub Pages 子路径
-#      - uses: peaceiris/actions-gh-pages@v4
-#        with:
-#          github_token: ${{ secrets.GITHUB_TOKEN }}
-#          publish_dir: frontend/dist
-#          force_orphan: true
-# -------------------------------------------------------------
+  # -------------------------------------------------------------
+  # GitHub Pages 部署：首次使用前，需在仓库 Settings → Pages → Source
+  # 选 "GitHub Actions"。此后每次数据更新完成都会自动重新部署页面。
+  # -------------------------------------------------------------
+  deploy-pages:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: 拉取最新代码
+        uses: actions/checkout@v4
+        with:
+          ref: main   # 拉取 build job 刚推送的最新 data.json
+
+      - name: 安装 pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: '10'
+
+      - name: 安装 Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - name: 安装依赖
+        run: pnpm install --frozen-lockfile
+        working-directory: frontend
+
+      - name: 构建前端
+        run: pnpm build
+        working-directory: frontend
+        env:
+          VITE_BASE: /gao-guxi/
+
+      - name: 配置 Pages
+        uses: actions/configure-pages@v5
+
+      - name: 上传构建产物
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: frontend/dist
+
+      - name: 发布
+        id: deployment
+        uses: actions/deploy-pages@v4
