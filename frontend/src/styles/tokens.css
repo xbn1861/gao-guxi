@@ -3,7 +3,9 @@
 @tailwind utilities;
 
 /* docs/03-前端UI设计规范.md §2 色彩 token —— Apple 风格设计语言
-   色板走 CSS 变量，跟随系统 prefers-color-scheme 自动切换深色/浅色主题 */
+   色板走 CSS 变量：默认自动跟随系统 prefers-color-scheme（macOS/Windows/Linux 通用）；
+   页面右上角「主题」控件可手动固定，写入 <html data-theme="light|dark">，
+   手动选择优先于系统设置。 */
 
 /* 深色主题（默认）：Apple 纯黑底 + 系统色 */
 :root {
@@ -22,9 +24,26 @@
   --panel-glass: rgba(29, 29, 31, 0.72);   /* 毛玻璃导航底色 */
 }
 
-/* 浅色主题：跟随系统 prefers-color-scheme 自动切换 */
+/* 浅色主题：手动固定浅色（系统即使是深色也强制浅色） */
+:root[data-theme="light"] {
+  --bg: #FFFFFF;
+  --panel: #F5F5F7;
+  --line: #E8E8ED;
+  --red: #D70015;
+  --green: #248A3D;
+  --gold: #B25000;
+  --gray: #6E6E73;
+  --orange: #C93400;
+  --blue: #0071E3;
+  --text: #1D1D1F;
+  --grad-from: #0071E3;
+  --grad-to: #42A9F5;
+  --panel-glass: rgba(255, 255, 255, 0.72);
+}
+
+/* 浅色主题：自动跟随系统（未手动固定深色时生效） */
 @media (prefers-color-scheme: light) {
-  :root {
+  :root:not([data-theme="dark"]) {
     --bg: #FFFFFF;
     --panel: #F5F5F7;
     --line: #E8E8ED;

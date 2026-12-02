@@ -1,4 +1,6 @@
 <script setup>
+import { ref, onMounted } from 'vue'
+
 defineProps({
   date: { type: String, default: null },   // 数据日期（来自 data.json）
   teny: { type: Number, default: null },   // 10Y 国债收益率 %
@@ -6,6 +8,29 @@ defineProps({
   loading: { type: Boolean, default: false },
 })
 const emit = defineEmits(['refresh'])
+
+/* 主题切换：auto 跟随系统深浅色（macOS/Windows 通用）；
+   light/dark 手动固定，优先于系统设置，localStorage 记住选择 */
+const THEME_KEY = 'gaoxi-theme'
+const theme = ref('auto')
+
+function applyTheme(val) {
+  const root = document.documentElement
+  if (val === 'light' || val === 'dark') root.dataset.theme = val
+  else delete root.dataset.theme   // auto：交给 CSS 媒体查询跟随系统
+}
+function setTheme(val) {
+  theme.value = val
+  applyTheme(val)
+  try { localStorage.setItem(THEME_KEY, val) } catch (e) {}
+}
+onMounted(() => {
+  try {
+    const saved = localStorage.getItem(THEME_KEY)
+    if (saved === 'light' || saved === 'dark' || saved === 'auto') theme.value = saved
+  } catch (e) {}
+  applyTheme(theme.value)
+})
 </script>
 
 <template>
@@ -31,8 +56,14 @@ const emit = defineEmits(['refresh'])
         / 候选 <span class="tabular-nums">{{ stats.total ?? 0 }}</span>
       </div>
 
+      <div class="segmented ml-auto" role="group" aria-label="主题">
+        <button :class="{ on: theme === 'light' }" title="固定浅色主题" @click="setTheme('light')">浅色</button>
+        <button :class="{ on: theme === 'auto' }" title="跟随系统深浅色" @click="setTheme('auto')">自动</button>
+        <button :class="{ on: theme === 'dark' }" title="固定深色主题" @click="setTheme('dark')">深色</button>
+      </div>
+
       <button
-        class="ml-auto rounded-full bg-terminal-blue px-4 py-1.5 text-sm font-medium text-white transition-opacity hover:opacity-85 disabled:opacity-50"
+        class="rounded-full bg-terminal-blue px-4 py-1.5 text-sm font-medium text-white transition-opacity hover:opacity-85 disabled:opacity-50"
         :disabled="loading"
         @click="emit('refresh')"
       >
