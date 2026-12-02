@@ -1,0 +1,206 @@
+# -*- coding: utf-8 -*-
+"""多数据源获取层。
+
+- 每类数据定义源链（主源 → 备用源 → baostock/Tushare 预留），逐源尝试，
+  全部失败返回 None 由上层降级，而不是抛错中断整表。
+- 列名映射集中在这一层，接口随数据源改版变动时只改这里。
+"""
+import logging
+import time
+from typing import Callable, List, Optional, Tuple
+
+import pandas as pd
+
+log = logging.getLogger(__name__)
+
+SPOT_COL_MAP = {
+    "代码": "symbol", "名称": "name", "最新价": "close",
+    "市盈率-动态": "pe", "市净率": "pb", "换手率": "turnover",
+    "总市值": "total_mv",
+}
+
+# 分红与财务的列别名（不同源的口径名不同，清洗层按此检测）
+DIV_COLS = {"report": ["报告期", "报告期/除权日", "除权除息日"],
+            "per_share": ["每股股利(税前)", "每股股利", "派息比例"]}
+FIN_COLS = {"roe": ["加权净资产收益率", "净资产收益率"],
+            "debt": ["资产负债率"],
+            "np_yoy": ["净利润增长率", "净利润同比增长率"]}
+
+
+def _retry(fn: Callable, n: int = 3, wait: int = 2, **kw):
+    for i in range(n):
+        try:
+            return fn(**kw)
+        except Exception as e:
+            if i == n - 1:
+                raise
+            time.sleep(wait * (i + 1))
+
+
+def _try_sources(providers: List[Tuple[str, Callable]], symbol: str
+                 ) -> Tuple[Optional[pd.DataFrame], Optional[str]]:
+    """源链逐源尝试：返回 (df, 源名) 或 (None, None)。"""
+    for name, fn in providers:
+        try:
+            df = fn(symbol)
+            if df is not None and not df.empty:
+                return df, name
+        except Exception as e:
+            log.warning("数据源[%s] %s 失败: %s", name, symbol, e)
+    return None, None
+
+
+# ---------- 全市场快照 ----------
+
+def fetch_spot() -> pd.DataFrame:
+    """全市场实时快照（东财）：代码/名称/最新价/动态PE/PB/换手率/总市值。"""
+    import akshare as ak
+    df = _retry(ak.stock_zh_a_spot_em)
+    df = df.rename(columns=SPOT_COL_MAP)
+    return df[[*SPOT_COL_MAP.values()]]
+
+
+# ---------- 个股日K ----------
+
+def _hist_east(symbol: str, start: str, end: str, adjust: str) -> pd.DataFrame:
+    import akshare as ak
+    return _retry(ak.stock_zh_a_hist, symbol=symbol, period="daily",
+                  start_date=start, end_date=end, adjust=adjust)
+
+
+def _hist_baostock(symbol: str, start: str, end: str, adjust: str) -> pd.DataFrame:
+    from . import baostock_source
+    return baostock_source.history(symbol, start, end)
+
+
+def fetch_hist(symbol: str, start: str, end: str, adjust: str = "qfq") -> pd.DataFrame:
+    """个股日K历史（前复权，东财→baostock），用于位置% 计算。start/end: '20251201'。"""
+    df, _ = _try_sources([("东财", lambda s: _hist_east(s, start, end, adjust)),
+                          ("baostock", lambda s: _hist_baostock(s, start, end, adjust))],
+                         symbol)
+    if df is None:
+        raise RuntimeError(f"日K历史全源失败: {symbol}")
+    return df
+
+
+# ---------- 分红：东财 → 新浪 → baostock → Tushare(预留) ----------
+
+def _div_east(symbol: str) -> pd.DataFrame:
+    import akshare as ak
+    return _retry(ak.stock_fhps_detail_em, symbol=symbol)
+
+
+def _div_sina(symbol: str) -> pd.DataFrame:
+    import akshare as ak
+    return _retry(ak.stock_history_dividend_detail, symbol=symbol, indicator="分红")
+
+
+def fetch_dividend(symbol: str) -> Tuple[Optional[pd.DataFrame], Optional[str]]:
+    """分红送配，多源容错。"""
+    return _try_sources([("东财", _div_east), ("新浪", _div_sina),
+                         ("baostock", _div_baostock),
+                         ("Tushare", _tushare_div)], symbol)
+
+
+def _tushare_div(symbol: str):
+    from . import tushare_source
+    return tushare_source.dividend(symbol)
+
+
+def _div_baostock(symbol: str):
+    from . import baostock_source
+    return baostock_source.dividend(symbol)
+
+
+# ---------- 财务：新浪 → 同花顺摘要 → baostock → Tushare(预留) ----------
+
+def _fin_sina(symbol: str) -> pd.DataFrame:
+    import akshare as ak
+    return _retry(ak.stock_financial_analysis_indicator, symbol=symbol, start_year="2022")
+
+
+def _fin_ths(symbol: str) -> pd.DataFrame:
+    import akshare as ak
+    return _retry(ak.stock_financial_abstract_ths, symbol=symbol, indicator="按报告期")
+
+
+def fetch_financial(symbol: str) -> Tuple[Optional[pd.DataFrame], Optional[str]]:
+    """财务指标（ROE/资产负债率/净利润增速），多源容错。"""
+    return _try_sources([("新浪", _fin_sina), ("同花顺", _fin_ths),
+                         ("baostock", _fin_baostock),
+                         ("Tushare", _tushare_fin)], symbol)
+
+
+def _tushare_fin(symbol: str):
+    from . import tushare_source
+    return tushare_source.financial(symbol)
+
+
+def _fin_baostock(symbol: str):
+    from . import baostock_source
+    return baostock_source.financial(symbol)
+
+
+# ---------- 现金流：东财 → baostock → Tushare(预留) ----------
+
+def _exchange_prefix(symbol: str) -> str:
+    """'601398' → 'SH'；0/3开头→SZ，4/8→BJ。"""
+    s = str(symbol).zfill(6)
+    if s[0] in "03":
+        return "SZ"
+    if s[0] in "48":
+        return "BJ"
+    return "SH"
+
+
+def _cf_east(symbol: str) -> pd.DataFrame:
+    import akshare as ak
+    return _retry(ak.stock_cash_flow_sheet_by_report_em,
+                  symbol=f"{_exchange_prefix(symbol)}{symbol}")
+
+
+def _cf_tushare(symbol: str):
+    from . import tushare_source
+    return tushare_source.cashflow(symbol)
+
+
+def fetch_cashflow(symbol: str) -> Tuple[Optional[pd.DataFrame], Optional[str]]:
+    """现金流量表，多源容错，用于净现比与 FCF 覆盖倍数。"""
+    return _try_sources([("东财", _cf_east), ("baostock", _cf_baostock),
+                         ("Tushare", _cf_tushare)], symbol)
+
+
+def _cf_baostock(symbol: str):
+    from . import baostock_source
+    return baostock_source.cashflow(symbol)
+
+
+# ---------- 估值历史（PB 分位） ----------
+
+def fetch_pb_history(symbol: str) -> Tuple[Optional[pd.DataFrame], Optional[str]]:
+    """个股估值历史（乐呋乐股）：trade_date/pe/pb/dv_ratio 等，用于 PB 分位。"""
+    import akshare as ak
+    return _try_sources([("乐呋乐股", lambda s: _retry(ak.stock_a_indicator_lg, symbol=s))],
+                        symbol)
+
+
+# ---------- 宏观 ----------
+
+def fetch_10y_yield(fallback: float = 2.0) -> float:
+    """中国 10 年期国债收益率（%），失败用默认值。"""
+    import akshare as ak
+    try:
+        df = _retry(ak.bond_zh_us_rate)
+        return float(df.dropna(subset=["中国国债收益率10年"])["中国国债收益率10年"].iloc[-1])
+    except Exception:
+        return fallback
+
+
+def load_static_list(filename: str) -> set:
+    """加载静态名单（央企国企/区域银行），CSV 一列 symbol。"""
+    from .config import STATIC_LIST_DIR
+    path = STATIC_LIST_DIR / filename
+    if not path.exists():
+        return set()
+    df = pd.read_csv(path, dtype=str)
+    return set(df[df.columns[0]].str.strip())

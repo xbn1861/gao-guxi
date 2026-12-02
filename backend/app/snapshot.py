@@ -1,0 +1,162 @@
+# -*- coding: utf-8 -*-
+"""每日一表主流程：预筛 → 多源拉取 → 清洗 → 打标打分分类 → 落库 + Redis 缓存。
+
+第二阶段：全部策略阈值来自 strategy_params.json；数据缺失降级不报错；
+异常高息触发警报；结果写入 daily_snapshots 支撑回测。
+"""
+import json
+import logging
+import time
+from datetime import date
+
+import pandas as pd
+
+from . import classifier, cleaner, fetcher, scoring
+from .models import DailySnapshot, SessionLocal
+from .params import load_params
+
+log = logging.getLogger(__name__)
+
+
+def build_metrics(r: pd.Series, now: pd.Timestamp, params: dict) -> scoring.Metrics:
+    """对单只候选股多源拉取并组装 Metrics（缺失降级，不报错）。"""
+    symbol = str(r["symbol"]).zfill(6)
+    price = float(r["close"]) if pd.notna(r["close"]) else 0.0
+
+    # 多源：分红、财务、现金流（净现比/FCF覆盖的数据来源）
+    div_df, _ = fetcher.fetch_dividend(symbol)
+    fin_df, _ = fetcher.fetch_financial(symbol)
+    cash_df, _ = fetcher.fetch_cashflow(symbol)
+    div = cleaner.dividend_metrics(div_df, price, now,
+                                   window_years=params.get("vetoes", {})
+                                   .get("div_gap", {}).get("window_years", 5))
+    ratios = cleaner.financial_ratios(fin_df)
+    ocf_to_np, fcf_cover = cleaner.cashflow_metrics(cash_df)
+
+    # 估值历史 → PB 分位（防价值陷阱）
+    pb_hist, _ = fetcher.fetch_pb_history(symbol)
+    pb_val = float(r["pb"]) if pd.notna(r["pb"]) else None
+    pct_rule = params.get("pb_percentile", {})
+    pb_pct = cleaner.pb_percentile(pb_hist, pb_val,
+                                   window_years=pct_rule.get("window_years", 5))
+
+    # 位置%：多源失败 → None
+    try:
+        hist = fetcher.fetch_hist(symbol, (now - pd.Timedelta(days=400)).strftime("%Y%m%d"),
+                                  now.strftime("%Y%m%d"))
+        pos = cleaner.price_position(hist)
+    except Exception:
+        pos = None
+
+    industry = str(r.get("industry", ""))
+    return scoring.Metrics(
+        symbol=symbol, name=str(r["name"]), industry=industry, close=price,
+        pb=pb_val,
+        pe=float(r["pe"]) if pd.notna(r["pe"]) else None,
+        turnover=float(r["turnover"]) if pd.notna(r["turnover"]) else None,
+        dividend_yield=div["dividend_yield"],
+        div_yoy=div["div_yoy"],
+        roe_3y=cleaner.roe_3y_avg(fin_df, now),
+        debt_ratio=ratios["debt_ratio"],
+        np_yoy=ratios["np_yoy"],
+        ocf_to_np=ocf_to_np,
+        fcf_cover=fcf_cover,
+        price_position=pos,
+        pb_percentile=pb_pct,
+        div_gap_count=div["div_gap_count"],
+        no_recent_dividend=div["no_recent_dividend"],
+        is_bank="银行" in industry,
+    )
+
+
+def build_snapshot(trade_day: date = None, save: bool = True) -> pd.DataFrame:
+    """收盘后主流程。返回每日一表 DataFrame（按分数降序）。
+
+    save=False 时纯内存计算（静态化 build_static.py 用），不落库不写 Redis。
+    """
+    params = load_params(refresh=True)
+    now = pd.Timestamp.now()
+    spot = fetcher.fetch_spot()
+    # 预筛：放宽阈值（来自参数）+ 行业黑名单，控制逐股拉取的候选量
+    blacklist = set(params.get("vetoes", {}).get("industry_blacklist", []))
+    pf = params.get("prefilter", {})
+    cand = spot[
+        (spot["pb"].fillna(9) <= pf.get("pb_max", 1.3))
+        & (spot["pe"].fillna(999) <= pf.get("pe_max", 25.0))
+        & (spot["turnover"].fillna(9) <= pf.get("turnover_max", 1.5))
+        & (~spot["industry"].isin(blacklist))
+    ]
+    if pf.get("skip_st", True):
+        cand = cand[~cand["name"].str.contains("ST")]
+    log.info("预筛候选 %d / %d 只", len(cand), len(spot))
+
+    rows = []
+    interval = float(params.get("fetcher", {}).get("symbol_interval", 0.3))
+    for _, r in cand.iterrows():
+        try:
+            m = build_metrics(r, now, params)
+        except Exception as e:
+            log.warning("%s 计算失败: %s", r.get("symbol"), e)
+            continue
+        if interval > 0:
+            time.sleep(interval)   # 逐股节流，避免公开接口反爬封禁
+        gates = classifier.check_gates(m, params)
+        score = scoring.total_score(m, params)
+        tags, alerts = classifier.build_tags(m, params)
+        pool, pool_reason = classifier.classify(m, gates, params)
+        advice = classifier.position_advice(pool, m.price_position, params)
+        teny = fetcher.fetch_10y_yield(
+            params.get("display", {}).get("teny_fallback", 2.0))
+        spread = round(m.dividend_yield - teny, 2) if m.dividend_yield is not None else None
+        rows.append({
+            "trade_date": trade_day or date.today(), "symbol": m.symbol, "name": m.name,
+            "industry": m.industry, "close": m.close, "pb": m.pb, "pe": m.pe,
+            "turnover": m.turnover, "dividend_yield": m.dividend_yield, "spread": spread,
+            "price_position": m.price_position, "roe_3y": m.roe_3y,
+            "debt_ratio": m.debt_ratio, "div_yoy": m.div_yoy, "np_yoy": m.np_yoy,
+            "payout_ratio": m.payout_ratio, "pb_percentile": m.pb_percentile,
+            "div_gap_count": m.div_gap_count,
+            "no_recent_dividend": m.no_recent_dividend,
+            "fake_high_yield": any("异常高息" in t for t in tags),
+            "cashflow_bad": "现金流恶化" in tags,
+            "tags": json.dumps(tags, ensure_ascii=False),
+            "gates": json.dumps(gates, ensure_ascii=False),
+            "gate_fail_cnt": sum(1 for ok in gates.values() if not ok),
+            "score_total": score["total"], "bonus_max": score["bonus_max"],
+            "score_detail": json.dumps(score, ensure_ascii=False),
+            "alert": json.dumps(alerts, ensure_ascii=False),
+            "pool": pool, "position_advice": advice,
+        })
+        if alerts:
+            log.warning("警报 %s %s: %s", m.symbol, m.name, alerts)
+
+    df = pd.DataFrame(rows).sort_values("score_total", ascending=False)
+    if save:
+        save_snapshot(df)
+        cache_snapshot(df)
+    return df
+
+
+def save_snapshot(df: pd.DataFrame):
+    """落库 PG/SQLite（历史快照，支撑回测）。"""
+    if df.empty:
+        return
+    with SessionLocal() as s:
+        s.query(DailySnapshot).filter(
+            DailySnapshot.trade_date == df.iloc[0]["trade_date"]).delete()
+        s.bulk_insert_mappings(DailySnapshot, df.to_dict("records"))
+        s.commit()
+
+
+def cache_snapshot(df: pd.DataFrame):
+    """当日快照写入 Redis；不可用时降级直读库。"""
+    if df.empty:
+        return
+    try:
+        import redis
+        from .config import REDIS_URL
+        r = redis.Redis.from_url(REDIS_URL, decode_responses=True)
+        r.setex(f"snapshot:{df.iloc[0]['trade_date']}", 86400 * 3,
+                df.to_json(orient="records", force_ascii=False))
+    except Exception as e:
+        log.warning("Redis 缓存失败（降级直读库）: %s", e)

@@ -1,0 +1,222 @@
+# -*- coding: utf-8 -*-
+"""数据清洗与派生指标计算（加固版）。
+
+原则：缺失与异常不报错，只降级——
+- 分红记录 NaN/零值剔除后再聚合；最近一年无分红 → 股息率归零并标记剔除；
+- 分红同比需要上年基数，无基数返回 None 而不是除零；
+- PB 分位用近 5 年历史分布计算，数据不足返回 None。
+"""
+from typing import Optional, Tuple
+
+import pandas as pd
+
+from .fetcher import DIV_COLS, FIN_COLS
+
+
+def _pick_col(df: pd.DataFrame, aliases: list) -> Optional[str]:
+    """按别名列表探测列名。"""
+    for a in aliases:
+        for c in df.columns:
+            if a in str(c):
+                return c
+    return None
+
+
+def price_position(hist: pd.DataFrame) -> Optional[float]:
+    """位置% = (现价 − 近52周最低) ÷ (近52周最高 − 52周最低) × 100。"""
+    if hist is None or hist.empty:
+        return None
+    try:
+        high = float(hist["最高"].max())
+        low = float(hist["最低"].min())
+        close = float(hist["收盘"].iloc[-1])
+        if high == low:
+            return None
+        return round((close - low) / (high - low) * 100, 2)
+    except Exception:
+        return None
+
+
+def pb_percentile(pb_hist: pd.DataFrame, current_pb: Optional[float],
+                  window_years: int = 5) -> Optional[float]:
+    """当前 PB 在近 N 年历史中的百分位（0~1，越低越便宜）。
+
+    pb_hist 需含 trade_date/pb 列（fetch_pb_history 返回）。
+    """
+    if pb_hist is None or pb_hist.empty or current_pb is None:
+        return None
+    try:
+        df = pb_hist.copy()
+        df["trade_date"] = pd.to_datetime(df["trade_date"], errors="coerce")
+        cutoff = pd.Timestamp.now() - pd.DateOffset(years=window_years)
+        recent = df[(df["trade_date"] >= cutoff)
+                    & pd.to_numeric(df["pb"], errors="coerce").notna()]
+        if len(recent) < 120:  # 历史不足半年，分位无意义
+            return None
+        pb_series = pd.to_numeric(recent["pb"], errors="coerce").dropna()
+        return round(float((pb_series < current_pb).sum()) / len(pb_series), 4)
+    except Exception:
+        return None
+
+
+def _fy_of(report) -> Optional[int]:
+    try:
+        return int(str(report)[:4])
+    except Exception:
+        return None
+
+
+def _normalize_div(df: pd.DataFrame) -> Optional[pd.DataFrame]:
+    """分红表标准化：列别名探测、数值化、剔除 NaN/零值与未实施记录。"""
+    report_col = _pick_col(df, DIV_COLS["report"])
+    per_col = _pick_col(df, DIV_COLS["per_share"])
+    if report_col is None or per_col is None:
+        return None
+    out = df[[report_col, per_col]].copy()
+    out.columns = ["report", "per_share"]
+    out["per_share"] = pd.to_numeric(out["per_share"], errors="coerce")
+    out = out.dropna(subset=["per_share"])
+    out = out[out["per_share"] > 0]           # NaN 与零值剔除
+    if "进度" in df.columns:                   # 只统计已实施分红，避免预案重复计入
+        implemented = df["进度"].astype(str).str.contains("实施")
+        out = out[implemented.values]
+    out["fy"] = out["report"].map(_fy_of)
+    return out.dropna(subset=["fy"])
+
+
+def latest_complete_fy(per_fy: pd.Series, now: pd.Timestamp) -> Optional[int]:
+    """最近完整财年：当前日期在 N 年 4 月 30 日（年报披露截止）之前时为 N-1。"""
+    if per_fy.empty:
+        return None
+    cutoff = now.replace(month=4, day=30)
+    limit = now.year if now > cutoff else now.year - 1
+    return min(int(per_fy.index.max()), limit)
+
+
+def dividend_metrics(div_df: Optional[pd.DataFrame], price: float,
+                     now: pd.Timestamp, window_years: int = 5) -> dict:
+    """东财口径股息率 + 分红同比 + 分红连续性（防价值陷阱）。
+
+    返回 dict(dividend_yield, div_yoy, div_gap_count, no_recent_dividend)：
+    - 最近完整财年无实施分红 → 股息率归零、no_recent_dividend=True（上层剔除）；
+    - div_gap_count：统计区间内（上市首年至最近完整财年，最多回看 window_years 年）
+      每股分红为零/缺失的年份数（断档）。
+    """
+    result = {"dividend_yield": None, "div_yoy": None,
+              "div_gap_count": None, "no_recent_dividend": False}
+    if div_df is None or div_df.empty or not price:
+        result["no_recent_dividend"] = True   # 无任何分红记录 → 视同近年无分红
+        return result
+    try:
+        norm = _normalize_div(div_df)
+        if norm is None or norm.empty:
+            result["no_recent_dividend"] = True
+            return result
+        per_fy = norm.groupby("fy")["per_share"].sum()
+        fy0 = latest_complete_fy(per_fy, now)
+        if fy0 is None:
+            result["no_recent_dividend"] = True
+            return result
+
+        cur = float(per_fy.get(fy0, 0.0))
+        if cur <= 0:
+            # 最近完整财年没分红：股息率直接归零并剔除，而不是报错
+            result["dividend_yield"] = 0.0
+            result["no_recent_dividend"] = True
+            result["div_gap_count"] = _count_gaps(per_fy, fy0, window_years)
+            return result
+
+        prev = per_fy.get(fy0 - 1)
+        yoy = round((cur - float(prev)) / float(prev) * 100, 2) if prev and prev > 0 else None
+        result.update({"dividend_yield": round(cur / price * 100, 2),
+                       "div_yoy": yoy,
+                       "div_gap_count": _count_gaps(per_fy, fy0, window_years)})
+        return result
+    except Exception:
+        result["no_recent_dividend"] = True
+        return result
+
+
+def _count_gaps(per_fy: pd.Series, fy0: int, window_years: int) -> int:
+    """区间内断档年数：从 max(首年, fy0-window+1) 到 fy0，分红为零/缺失的年份。"""
+    start = max(int(per_fy.index.min()), fy0 - window_years + 1)
+    gaps = 0
+    for fy in range(start, fy0 + 1):
+        v = per_fy.get(fy, 0.0)
+        if pd.isna(v) or v <= 0:
+            gaps += 1
+    return gaps
+
+
+def roe_3y_avg(fin_df: Optional[pd.DataFrame], now: pd.Timestamp) -> Optional[float]:
+    """ROE 近3个完整财年平均（%），列名按别名探测。"""
+    if fin_df is None or fin_df.empty:
+        return None
+    try:
+        roe_col = _pick_col(fin_df, FIN_COLS["roe"])
+        report_col = _pick_col(fin_df, ["报告期"])
+        if roe_col is None or report_col is None:
+            return None
+        df = fin_df.copy()
+        df["fy"] = df[report_col].map(_fy_of)
+        df[roe_col] = pd.to_numeric(df[roe_col], errors="coerce")
+        per_fy = df.groupby("fy")[roe_col].last()
+        limit = now.year - 1
+        years = [y for y in per_fy.index if y and y <= limit][-3:]
+        vals = [float(per_fy[y]) for y in years if pd.notna(per_fy[y])]
+        return round(sum(vals) / len(vals), 2) if vals else None
+    except Exception:
+        return None
+
+
+def financial_ratios(fin_df: Optional[pd.DataFrame]) -> dict:
+    """资产负债率与净利润同比（最近报告期，列名按别名探测）。"""
+    out = {"debt_ratio": None, "np_yoy": None}
+    if fin_df is None or fin_df.empty:
+        return out
+    try:
+        row = fin_df.iloc[-1]
+        debt_col = _pick_col(fin_df, FIN_COLS["debt"])
+        yoy_col = _pick_col(fin_df, FIN_COLS["np_yoy"])
+        if debt_col is not None:
+            out["debt_ratio"] = pd.to_numeric(row[debt_col], errors="coerce")
+        if yoy_col is not None:
+            out["np_yoy"] = pd.to_numeric(row[yoy_col], errors="coerce")
+        return out
+    except Exception:
+        return out
+
+
+def cashflow_metrics(cash_df: Optional[pd.DataFrame]) -> Tuple[Optional[float], Optional[float]]:
+    """净现比与 FCF 覆盖倍数（最近报告期口径）。
+
+    净现比   = 经营活动现金流净额 ÷ 净利润（>80% 达标，防借钱分红）
+    FCF覆盖 = (经营现金流净额 − 资本开支) ÷ 分红支出
+    - 分红支出取现金流量表「分配股利、利润或偿付利息支付的现金」字段
+      （含利息，作为分红总额的近似；精确口径需个股分红总额×股本）。
+    - 数据缺失返回 (None, None)：净现比加分记 0（不给满分）、不打现金流恶化标。
+    """
+    if cash_df is None or cash_df.empty:
+        return None, None
+    try:
+        row = cash_df.iloc[-1]
+        ocf = pd.to_numeric(row.get("NETCASH_OPERATE"), errors="coerce")
+        np_ = pd.to_numeric(row.get("NETPROFIT"), errors="coerce")
+        capex = pd.to_numeric(row.get("CONSTRUCT_LONG_ASSET"), errors="coerce")
+        div_paid = pd.to_numeric(row.get("DIV_PAY"), errors="coerce")
+
+        ocf_to_np = None
+        if ocf is not None and np_ is not None and np_ > 0:
+            ocf_to_np = round(float(ocf) / float(np_), 2)
+        if ocf_to_np is None:
+            # baostock 备用源口径：只提供比率 CFOToNP（经营现金流净额÷净利润），
+            # 原始金额不可得，FCF 覆盖倍数保持 None（保守降级）
+            cfo = pd.to_numeric(row.get("CFOToNP"), errors="coerce")
+            if pd.notna(cfo):
+                ocf_to_np = round(float(cfo), 2)
+        fcf_cover = None
+        if ocf is not None and capex is not None and div_paid is not None and div_paid > 0:
+            fcf_cover = round((float(ocf) - float(capex)) / float(div_paid), 2)
+        return ocf_to_np, fcf_cover
+    except Exception:
+        return None, None
