@@ -10,11 +10,30 @@ import { useSnapshot } from '../composables/useSnapshot'
 const { state, load } = useSnapshot()
 
 const pool = ref('全部')       // 池别过滤
+const pos = ref('全部')        // 价格位置过滤
 const selected = ref(null)     // 抽屉选中的行
 
-/** 池别过滤后的表格行 */
-const visible = computed(() =>
-  pool.value === '全部' ? state.rows : state.rows.filter(r => r.pool === pool.value))
+/** 价格位置切片（阈值与后端 position_advice 一致：40/90） */
+const POS_TABS = [
+  { key: '全部' },
+  { key: '从容分批', test: v => v != null && v <= 40 },
+  { key: '持有观察', test: v => v != null && v > 40 && v < 90 },
+  { key: '等回调', test: v => v != null && v >= 90 },
+]
+
+/** 池别 + 价格位置双重过滤后的表格行 */
+const visible = computed(() => {
+  let list = pool.value === '全部' ? state.rows : state.rows.filter(r => r.pool === pool.value)
+  const t = POS_TABS.find(x => x.key === pos.value)
+  if (t && t.test) list = list.filter(r => t.test(r.price_position))
+  return list
+})
+
+/** 位置页签计数（跟随当前池别动态变化） */
+const posCount = (t) => {
+  const base = pool.value === '全部' ? state.rows : state.rows.filter(r => r.pool === pool.value)
+  return t.test ? base.filter(r => t.test(r.price_position)).length : base.length
+}
 
 const stats = computed(() => ({
   total: state.rows.length,
@@ -61,9 +80,26 @@ onMounted(() => load())
         <span v-if="state.error" class="ml-2 text-xs opacity-70">{{ state.error }}</span>
       </p>
 
-      <!-- 筛选栏：池页签（攒股池=四大门槛全中，无需重复开关） -->
-      <div class="mb-4">
-        <PoolTabs v-model="pool" :rows="state.rows" />
+      <!-- 筛选区：池别 + 价格位置两行切片 -->
+      <div class="mb-5 space-y-2.5">
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <span class="w-16 shrink-0 text-xs text-terminal-gray">池别</span>
+          <PoolTabs v-model="pool" :rows="state.rows" />
+        </div>
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <span class="w-16 shrink-0 text-xs text-terminal-gray">价格位置</span>
+          <button
+            v-for="t in POS_TABS"
+            :key="t.key"
+            class="rounded-full px-3.5 py-1 text-xs transition-all"
+            :class="pos === t.key
+              ? 'bg-terminal-blue font-medium text-white'
+              : 'text-terminal-gray hover:text-terminal-blue'"
+            @click="pos = t.key"
+          >
+            {{ t.key }} <span class="tabular-nums opacity-70">{{ posCount(t) }}</span>
+          </button>
+        </div>
       </div>
 
       <SnapshotTable :rows="visible" @select="selected = $event" />
