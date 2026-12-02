@@ -8,12 +8,13 @@
 - **纯静态**：无后端服务、无数据库、无消息推送，数据落成 `data.json` ＋静态托管。
 - **增量更新**：带日期缓存（`backend/cache/` 随仓库持久化），慢变数据 5 天一刷、日K 只补缺失日——单日网络请求量约为全量方案的 1/10。
 - **统一校验**：多源数据逐份复核（完整性＋准确度＋跨源一致性），不合格不落缓存。
-- **容错降级**：单源失败自动切换备用源，全部失败时页面友好提示，不崩溃。
+- **容错降级**：单源失败自动切换备用源，拉取失败回退过期缓存兜底（旧数据继续展示，不丢行），全部失败时保留仓库既有 `data.json`，页面不崩溃。
+- **数据可溯源**：`data.json` 每行带 `data_date`（五类缓存中最旧刷新日期），页面页脚直接显示「数据截至」与「更新时间」，数据新不新鲜一眼可见。
 
 ## 架构与每日流程
 
 ```
-数据源：AkShare(东财/新浪/同花顺) ── baostock ── Tushare(预留)
+数据源：AkShare(腾讯/东财/新浪/同花顺) ── 腾讯ifzq日K ── baostock ── Tushare(预留)
    │ 全市场快照 1 次 → 预筛出候选池
    ▼
 GitHub Actions(每交易日 18:00)
@@ -21,7 +22,7 @@ GitHub Actions(每交易日 18:00)
    ├── 校验层 validator.py 完整性 + 准确度 + 跨源一致性，不合格不落缓存
    ├── 计算引擎 snapshot.py 打标 / 打分 / 分类
    ▼
-frontend/public/data.json ──► Vercel / Netlify / GitHub Pages 自动部署
+frontend/public/data.json ──► 推送 gh-pages 分支 ──► GitHub Pages 自动部署
 ```
 
 每个交易日 18:00 的执行流程：
@@ -54,11 +55,14 @@ frontend/public/data.json ──► Vercel / Netlify / GitHub Pages 自动部署
 ```
 ├── build_static.py                # ⭐ 一键静态化主脚本（增量拉取→校验→打分→data.json）
 ├── populate_cache.py              # 缓存预填充脚本（本机手动运行，不进 Actions）
+├── preview_cache.py               # 纯缓存预览脚本（零逐股网络请求，写 frontend/dist/data.json）
+├── gap_fill.py                    # 缓存缺口针对性补齐脚本（绕开预筛直补五类缺口）
+├── refresh_financial_eps.py       # 财务缓存 EPS 回填脚本（分片并行，argv=分片号/总分片数）
 ├── .github/workflows/
 │   └── daily_update.yml           # ⭐ 每交易日 18:00 自动更新 data.json
 ├── backend/app/                   # 计算引擎（fetcher/cleaner/scoring/classifier）
 │   ├── strategy_params.json       # 全部策略参数：门槛/权重/黑名单/防陷阱因子/缓存TTL
-│   ├── cache.py                   # ⭐ 带日期的本地缓存层（慢变数据增量更新）
+│   ├── cache.py                   # ⭐ 带日期的本地缓存层（慢变数据增量更新+失败回退）
 │   ├── validator.py               # 🛡 数据统一校验层（完整性+准确度+跨源一致性）
 │   └── snapshot.py                # 每日一表主流程（被 build_static 调用）
 ├── backend/cache/                 # 数据缓存（随仓库提交，Actions 跨运行持久）
@@ -79,7 +83,9 @@ frontend/public/data.json ──► Vercel / Netlify / GitHub Pages 自动部署
 3. **增量更新 + 复核**：按「架构与每日流程」执行，生成 `frontend/public/data.json` 并自动
    `git commit + push`（连同 `backend/cache/`，提交人显示为 github-actions[bot]）。
 4. 托管平台检测到 push，自动重新部署页面。
-5. **容错**：数据源失败时 `data.json` 写入 `status: "error"`，页面显示"今日数据拉取失败，请稍后再试"，不会崩溃。
+5. **容错**：数据源失败时优先保留仓库既有 `data.json`（页面继续展示既有数据，最坏只是数据不新鲜）；
+   仅当仓库无完好 `data.json` 时才写入 `status: "error"`，页面显示"今日数据拉取失败，请稍后再试"，不会崩溃。
+6. **幂等部署**：数据（除生成时间戳）与前端均无变化时跳过 gh-pages 推送，不触发无意义的重复部署。
 
 > ⚠️ GitHub Actions 定时任务可能有 15~30 分钟的调度延迟，属正常现象。
 > 💡 想立即更新：仓库 **Actions → 每日数据更新 → Run workflow** 手动触发，无需等定时。
@@ -122,13 +128,14 @@ pnpm dev                          # http://localhost:5173
 
 ### 方案 C：GitHub Pages（已预配置，推荐）
 
-1. 仓库 **Settings → Pages → Build and deployment → Source** 选 **GitHub Actions**（只需做一次）。
+1. 仓库 **Settings → Pages → Build and deployment → Source** 选 **Deploy from a branch: gh-pages / root**（只需做一次）。
 2. 打开 **Actions → 每日数据更新 → Run workflow → 绿色 Run workflow 按钮**，手动跑一次。
 3. 完成后访问 `https://<用户名>.github.io/<仓库名>/` 即可。
    以后每个交易日 18:00 数据更新完会自动重新部署页面。
 
-> 💡 workflow 里的 `deploy-pages` job 已预配置好 `VITE_BASE: /gao-guxi/`（GitHub Pages 是子路径
-> 部署 `用户名.github.io/仓库名/`，必须设置，否则页面白屏）。Vercel/Netlify 是根路径部署，不需要。
+> 💡 workflow 里的 `update-pages` job 已预配置好 `VITE_BASE: /gao-guxi/`（GitHub Pages 是子路径
+> 部署 `用户名.github.io/仓库名/`，必须设置，否则页面白屏）：构建前端后强推 gh-pages 分支，
+> GitHub 检测到 gh-pages push 自动重新部署。Vercel/Netlify 是根路径部署，不需要。
 
 ## 关于本项目
 
