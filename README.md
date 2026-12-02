@@ -6,7 +6,7 @@
 每天由 GitHub Actions 自动拉取数据并生成 `frontend/public/data.json`，托管平台自动重新部署。
 
 ```
-数据源(AkShare 多源) → GitHub Actions(每交易日 18:00) → data.json → Vercel / Netlify / GitHub Pages
+数据源(AkShare 东财/新浪/同花顺主链 → baostock → Tushare 预留) → GitHub Actions(每交易日 18:00) → data.json → Vercel / Netlify / GitHub Pages
 ```
 
 ## 文档导航
@@ -16,6 +16,7 @@
 | [docs/01-系统架构设计.md](docs/01-系统架构设计.md) | 总体架构、模块职责、口径与性能策略 |
 | [docs/02-数据库设计.md](docs/02-数据库设计.md) | 历史表 DDL、ER 关系（现仅回测用） |
 | [docs/03-前端UI设计规范.md](docs/03-前端UI设计规范.md) | 页面模块、色彩规范、Vue3 组件结构 |
+| [docs/04-数据库重构与回测设计.md](docs/04-数据库重构与回测设计.md) | 数据库重构与回测设计 |
 
 ## 核心规则速览
 
@@ -99,6 +100,12 @@ pnpm dev                          # http://localhost:5173
 
 > 💡 workflow 里的 `deploy-pages` job 已预配置好 `VITE_BASE: /gao-guxi/`（GitHub Pages 是子路径
 > 部署 `用户名.github.io/仓库名/`，必须设置，否则页面白屏）。Vercel/Netlify 是根路径部署，不需要。
+
+## 致谢
+
+- [AkShare](https://github.com/akfamily/akshare) — 行情、财务与分红数据主源
+- [baostock](http://www.baostock.com) — 行业映射、日K与财务备用数据源
+- [Tushare](https://github.com/waditu/tushare) — 数据兜底源
 
 ## 免责声明
 
