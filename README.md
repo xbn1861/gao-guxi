@@ -63,7 +63,7 @@
 
 > **行业映射恢复前银行股处理（缺失一律剔除分母）**：`is_bank` 按行业名判定，live 行业字段空 → 真银行曾按非银保处理（FCF=None 占分母给 0 分、静默压 12 分）。**阶段6拍板修正：FCF/净现比=None 不论 is_bank 一律从 bonus_max 剔除**（`_exempted` 缺失即豁免）；行级标记：is_bank=True → `na_bank_insurance`（语义豁免），非银保缺失 → `na_field_missing`（数据缺失）；data.json 顶层 `industry_unknown_count` 计数，行级 `industry_unknown`/`possible_bank_insurance` 仅提示。
 
-> **FCF 可得性（已修，拍板 b）**：曾系统性缺失（57/57）——根因：东财主源现金流缓存中该科目字段名为 `ASSIGN_DIVIDEND_PORFIT`（"分配股利、利润或偿付利息支付的现金"），cleaner 按 tushare 口径找 `DIV_PAY` → 映射缺失，FCF/分红率全 None。**拍板 b 修正：DIV_PAY 缺失回退 ASSIGN_DIVIDEND_PORFIT（含利息，覆盖倍数偏保守），修后 preview 分母分布 103×25 / 91×32**；demo 分母分布（91/78 混合）**不代表 live 实际分布**。双缺失仍剔除分母（缺失≠0分）。
+> **FCF 可得性（已修，拍板 b）**：曾系统性缺失（57/57）——根因：东财主源现金流缓存中该科目字段名为 `ASSIGN_DIVIDEND_PORFIT`（"分配股利、利润或偿付利息支付的现金"），cleaner 按 tushare 口径找 `DIV_PAY` → 映射缺失，FCF/分红率全 None。**拍板 b 修正：DIV_PAY 缺失回退 ASSIGN_DIVIDEND_PORFIT（含利息，覆盖倍数偏保守），修后 preview 分母分布 103×25 / 91×32**；demo 分母分布（91/78 混合）**不代表 live 实际分布**。双缺失仍剔除分母（缺失≠0分）。**实测警示：25 只 FCF 可得者中覆盖分 0 分 15 只（60%）**——分母含利息使覆盖倍数虚低，这 15 只相对分 T/91→T/103 下降约 13%（南山铝业、中国建筑、兴业银行、首创环保等，公用事业/交运/建筑居多）；**方案 b 对这 15 只实际效果负面，方案待裁决（不擅自改）**：A. 覆盖阈值分档放宽（含利息口径下 1.2 档虚严）；B. 0 分股票不扩分母（保持 91，"计 0 分不占分母"）；C. 现金流覆盖 12 分降权；D. 接受现状（偏保守）。
 
 > **ASSIGN_DIVIDEND_PORFIT 口径确认（2026-12-03，按缓存字段事实）**：当前期可得（600036 2026Q3 累计 545 亿实测）✓；**含利息，不等于纯分红**——东财 316 字段中**无单独"分配股利"（不含利息）字段**（现金流量表标准科目即含利息）；利息字段不可靠（PAY_INTEREST=None，银行利息计在 PAY_INTEREST_COMMISSION 1086 亿）。**推荐 b：保守接受 ASSIGN_DIVIDEND_PORFIT**（README 注明"分母含利息，覆盖倍数偏保守"）——依据：①与 tushare 备用源 div_payref 同名同口径，一致性好；②偏保守方向与"求稳不追高"一致；③a) 减利息需按企业类型区分（银行利息为吸收存款利息且已豁免 FCF），复杂度高收益有限；④c) OCF 覆盖分母同问题。**已拍板修（commit 见最新 strategy-step6），修后重跑 preview：分母 103×25/91×32。**
 
