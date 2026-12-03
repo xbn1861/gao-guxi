@@ -104,6 +104,7 @@ def _spot_industry_map_ths() -> dict:
     东财 push2 全域名限流时的兜底；需 hexin-v cookie（akshare 内置 ths.js 生成）。
     """
     import json
+    import random
     import time
     import requests
     import py_mini_racer
@@ -111,17 +112,19 @@ def _spot_industry_map_ths() -> dict:
     from akshare.datasets import get_ths_js
     js = py_mini_racer.MiniRacer()
     js.eval(open(get_ths_js("ths.js")).read())
-    headers = {
+    v_cookie = js.call("v")
+    s = requests.Session()
+    s.headers.update({
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/89.0",
-        "Cookie": f"v={js.call('v')}",
+        "Cookie": f"v={v_cookie}",
         "Referer": "https://q.10jqka.com.cn/",
-    }
+    })
     out: dict = {}
     boards = ak.stock_board_industry_name_ths()
     for name, code in zip(boards["name"], boards["code"]):
         try:
-            r = requests.get(f"https://d.10jqka.com.cn/v4/blockrank/{code}/199112/d1000.js",
-                             headers=headers, timeout=15)
+            r = s.get(f"https://d.10jqka.com.cn/v4/blockrank/{code}/199112/d1000.js",
+                      timeout=15)
             t = r.text
             data = json.loads(t[t.index("(") + 1:t.rindex(")")])
             for item in data.get("items", []):
@@ -130,7 +133,7 @@ def _spot_industry_map_ths() -> dict:
                     out[sym] = name
         except Exception as e:
             log.warning("THS行业[%s] 失败: %s", name, e)
-        time.sleep(0.5)
+        time.sleep(1.0 + random.random() * 0.5)
     return out
 
 
@@ -143,7 +146,6 @@ def _spot_industry_map() -> dict:
     """
     import json
     from pathlib import Path
-    import requests
     cache_file = Path(__file__).resolve().parent.parent / "cache" / "industry_map.json"
 
     def _save(m: dict) -> None:
@@ -168,21 +170,29 @@ def _spot_industry_map() -> dict:
 
 
 def _spot_industry_map_em() -> dict:
-    """东财 clist 全市场行业映射：f12 代码 → f100 行业，翻页拉全市场。"""
+    """东财 clist 全市场行业映射：f12 代码 → f100 行业，翻页拉全市场。
+
+    服务端单页实际最多返回 100 条（pz 传多大都一样，5500 只要 ~55 页），
+    逐页 0.3s+抖动节流防触发限流；Session 复用 TCP/TLS 连接。
+    """
+    import random
+    import time
     import requests
+    s = requests.Session()
+    s.headers.update({"User-Agent": "Mozilla/5.0"})
     url = "https://push2.eastmoney.com/api/qt/clist/get"
     out: dict = {}
-    for pn in range(1, 30):
-        r = requests.get(url, params={
-            "pn": pn, "pz": 500, "po": 1, "np": 1, "fltt": 2, "invt": 2,
+    for pn in range(1, 80):
+        r = s.get(url, params={
+            "pn": pn, "pz": 100, "po": 1, "np": 1, "fltt": 2, "invt": 2,
             "fid": "f12", "fs": "m:0+t:6,m:0+t:80,m:1+t:2,m:1+t:23,m:0+t:81+s:2048",
-            "fields": "f12,f100"}, timeout=30,
-            headers={"User-Agent": "Mozilla/5.0"})
+            "fields": "f12,f100"}, timeout=30)
         diff = (r.json().get("data") or {}).get("diff") or []
         for d in diff:
             out[str(d["f12"])] = d.get("f100") or ""
-        if len(diff) < 500:
+        if len(diff) < 100:
             break
+        time.sleep(0.3 + random.random() * 0.4)
     return out
 
 
