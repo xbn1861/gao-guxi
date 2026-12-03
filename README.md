@@ -167,7 +167,7 @@ frontend/public/data.json ──► git push ──► GitHub Actions 构建前�
 
 - **股息率列**：主展示 `sustainable_yield`（`yield_basis` 标注口径：3年中位/3年最低），旧单年股息率副行小字；`div_anomaly=true` 加"疑似特别分红"角标。
 - **na 降级展示**：净现比列 `np_ocf_basis=na_bank_insurance` → "不适用(银保)"、`na_field_missing` → "数据缺失"；分数字段缺失展示 "—" 不展示 0。
-- **排名表头**：`rank_basis=overall_fallback` → "全体排名(行业未知)"；分组生效时显示"组内排名"。
+- **排名表头**：表头显示"排名"，`rank_basis` 口径写入悬浮提示（`overall_fallback` → 行业映射恢复前为全体排名）；分组生效时提示"组内排名"。
 - **行内标签**：`truncated=true` → "分数截断"；`possible_bank_insurance=true` → "疑似银保(行业未知)"（仅提示，不改分数）。
 - 仅改展示层（SnapshotTable/ScoreBadge/StockDrawer/Dashboard），后端与 data.json 结构零改动；`score_detail` 为 JSON 字符串，前端解析后打分明细气泡正常显示。
 
