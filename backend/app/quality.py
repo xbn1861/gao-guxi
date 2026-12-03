@@ -59,7 +59,9 @@ def quality_metrics(r, fin_df, div_df, qcfg) -> dict:
     roe_3y = [v for v in (_num(x.get("净资产收益率")) for x in recs) if v is not None]
 
     np_cagr = _cagr(recs[0]["净利润"], recs[-1]["净利润"]) if len(recs) >= 2 else None
+    np_cagr = round(np_cagr, 2) if np_cagr is not None else None
     rev_cagr = _cagr(recs[0]["营业总收入"], recs[-1]["营业总收入"]) if len(recs) >= 2 else None
+    rev_cagr = round(rev_cagr, 2) if rev_cagr is not None else None
     rev_yoy = [x.get("营业总收入同比增长率") for x in recs]
     rev_yoy = [v for v in rev_yoy if v is not None]
 
@@ -71,10 +73,11 @@ def quality_metrics(r, fin_df, div_df, qcfg) -> dict:
         if np_v and np_v > 0 and ded_v is not None:
             ded_ratios.append(ded_v / np_v)
     if len(recs) >= 2:
-        d0, d1 = recs[0].get("扣非净利润"), recs[-1].get("扣非净利润")
+        d0, d1 = _num(recs[0].get("扣非净利润")), _num(recs[-1].get("扣非净利润"))
         if d0 and d1 and d0 > 0:
             ded_cagr = _cagr(d0, d1)
-    ded_ratio_median = sorted(ded_ratios)[len(ded_ratios) // 2] if ded_ratios else None
+            ded_cagr = round(ded_cagr, 2) if ded_cagr is not None else None
+    ded_ratio_median = round(sorted(ded_ratios)[len(ded_ratios) // 2], 3) if ded_ratios else None
 
     # 净现比 3年中位（每股经营现金流 ÷ 基本每股收益）
     ocf_ratios = []
@@ -82,7 +85,7 @@ def quality_metrics(r, fin_df, div_df, qcfg) -> dict:
         e, o = _num(x.get("基本每股收益")), _num(x.get("每股经营现金流"))
         if e and e > 0 and o is not None:
             ocf_ratios.append(o / e)
-    ocf_ratio_median = sorted(ocf_ratios)[len(ocf_ratios) // 2] if ocf_ratios else None
+    ocf_ratio_median = round(sorted(ocf_ratios)[len(ocf_ratios) // 2], 3) if ocf_ratios else None
 
     # 分红：连续分红年数 / 分红率（每股股利÷每股收益，年报行）/ 股息率均值（缓存小数→%）
     cont_div_years = 0
@@ -103,7 +106,7 @@ def quality_metrics(r, fin_df, div_df, qcfg) -> dict:
             y = row.get("现金分红-股息率")
             if y is not None:
                 div_yields.append(float(y) * 100.0)
-    payout_median = sorted(payouts)[len(payouts) // 2] if payouts else None
+    payout_median = round(sorted(payouts)[len(payouts) // 2], 2) if payouts else None
     div_yield_avg = round(sum(div_yields) / len(div_yields), 2) if div_yields else None
 
     np_negative = any((_num(x.get("净利润")) or 0) < 0 for x in recs) if recs else None
