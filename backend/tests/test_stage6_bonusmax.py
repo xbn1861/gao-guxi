@@ -54,6 +54,18 @@ def test_grouped_na_rule_denominator_72():
     assert denominator_when_na == 72
 
 
+def test_diversified_finance_not_exempt():
+    # 多元化金融：is_bank=False（行业名不含"银行/保险/货币金融服务"）→
+    # 不豁免 FCF覆盖/净现比，组内分母仍 103，不误伤能算出这两项的公司
+    m = Metrics(symbol="600000", name="多元金融", industry="多元化金融",
+                close=10.0, pb=0.8, dividend_yield=5.5, cont_div_years=12,
+                sustainable_yield=4.5, yield_basis="median_3y",
+                coverage_ocf=1.3, coverage_fcf=1.1, roe_3y=12.0, div_yoy=5,
+                payout_ratio=50, np_yoy=3)
+    assert m.is_bank is not True
+    assert bonus_max(PARAMS, m=m) == 103
+
+
 def test_div_total_by_record_date():
     # 阶段6拍板：分红按股权登记日截取——"入表前报告期、入表后登记日"的分红
     # 必须计入（旧报告期口径会漏）；登记日缺失回退报告期；不重复计算
