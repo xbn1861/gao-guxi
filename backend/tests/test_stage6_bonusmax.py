@@ -68,46 +68,46 @@ def test_diversified_finance_not_exempt():
 
 def test_demo_rows_bonus_max_group():
     # demo/preview 路径（seed_demo）与 build_snapshot 同步：输出行含 bonus_max_group，
-    # 逐股分母按数据可得性：工行/江苏银行 fcf 缺失 → 91；神华 fcf/ocf 双缺失 → 78；
-    # 假高息/无分红示范双缺失 → 78。缺失一律剔除（不论 is_bank，缺失≠0分）
+    # FCF不评分后分母只由净现比缺失与否决定：净现比可得 → 103（银保/非银保无差异）；
+    # 净现比缺失 → 78（剔25，缺失≠0分）
     from seed_demo import demo_rows
     rows = demo_rows(PARAMS)
     assert rows, "demo_rows 不应为空"
     by_name = {r["name"]: r["bonus_max_group"] for r in rows}
-    assert by_name["工商银行"] == 91   # fcf 缺失豁免12，净现比计入
-    assert by_name["江苏银行"] == 91
-    assert by_name["中国神华"] == 91   # fcf 缺失豁免12
-    assert by_name["假高息示范"] == 78  # fcf/ocf 双缺失 → 剔25
-    assert all(r["bonus_max_group"] in (91, 78, 103) for r in rows)
+    assert by_name["工商银行"] == 103
+    assert by_name["江苏银行"] == 103
+    assert by_name["中国神华"] == 103
+    assert by_name["假高息示范"] == 78  # 净现比缺失 → 剔25
+    assert all(r["bonus_max_group"] in (103, 78) for r in rows)
 
 
 def test_inject_bank_sample_78():
-    # preview --inject-bank-sample：注入银保验证样本（fcf_cover/净现比均可得）
-    # → bonus_max_group=78 分支在 preview 路径可验证
+    # preview --inject-bank-sample：注入银保验证样本（净现比缺失）
+    # → bonus_max_group=78 分支（净现比剔除）在 preview 路径可验证
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
     from preview_cache import inject_bank_sample
     rows = inject_bank_sample([{"symbol": "X", "name": "模板", "score_total": 1,
                                 "bonus_max_group": 103}], PARAMS)
     assert len(rows) == 2
     assert rows[-1]["name"] == "银保分母验证(注入)"
-    assert rows[-1]["bonus_max_group"] == 78  # 银保：FCF覆盖12+净现比13均剔除
+    assert rows[-1]["bonus_max_group"] == 78  # 净现比缺失 → 剔25（缺失≠0分）
 
 
 def test_bank_denominator_per_stock_two_scenarios():
-    # 逐股分母裁决（"确实算不出才剔除"）：两场景并存、逐股决定，不写死 78
-    # 场景1 真实银行：fcf_cover=None（缓存实测，如平安银行）、净现比可得 → 剔12 → 分母91
+    # FCF不评分后：分母只由净现比缺失与否决定，银保/非银保无差异（不写死）
+    # 场景1 净现比可得（fcf_cover=None 也不再剔除）→ 分母103
     m_real = Metrics(symbol="000001", name="平安银行", industry="银行", is_bank=True,
                      close=5.0, pb=0.6, dividend_yield=6.5, cont_div_years=12,
                      sustainable_yield=5.0, yield_basis="median_3y",
                      coverage_ocf=1.2, coverage_fcf=None, ocf_to_np=8.37,
                      roe_3y=11.5, div_yoy=8, payout_ratio=30, np_yoy=2)
-    assert bonus_max(PARAMS, m=m_real) == 91
-    # 场景2 构造样本：fcf_cover=0.8 可得 → 剔12+净现比13 → 分母78
+    assert bonus_max(PARAMS, m=m_real) == 103
+    # 场景2 净现比缺失 → 剔25 → 分母78
     m_cons = Metrics(symbol="601398", name="工商银行", industry="银行", is_bank=True,
                      close=5.0, pb=0.6, dividend_yield=6.5, cont_div_years=12,
                      sustainable_yield=5.0, yield_basis="median_3y",
-                     coverage_ocf=1.2, coverage_fcf=0.8, roe_3y=11.5, div_yoy=8,
-                     payout_ratio=30, np_yoy=2)
+                     coverage_ocf=1.2, coverage_fcf=0.8, ocf_to_np=None,
+                     roe_3y=11.5, div_yoy=8, payout_ratio=30, np_yoy=2)
     assert bonus_max(PARAMS, m=m_cons) == 78
 
 
@@ -132,26 +132,27 @@ def test_industry_unknown_mark():
 
 
 def test_na_basis_field_missing_vs_bank():
-    # 缺失≠0分（阶段6拍板）：FCF/净现比=None 不论 is_bank 一律从 bonus_max 剔除；
+    # FCF覆盖已移除独立评分（阶段6最终拍板）：分母只由净现比缺失与否决定；
+    # 净现比=None 不论 is_bank 一律从 bonus_max 剔除（缺失≠0分）；
     # is_bank=True → na_bank_insurance；非银保缺失 → na_field_missing
     m_real = Metrics(symbol="000001", name="平安银行", industry="银行", is_bank=True,
                      close=5.0, pb=0.6, dividend_yield=6.5, cont_div_years=12,
                      sustainable_yield=5.0, yield_basis="median_3y",
                      coverage_ocf=1.2, coverage_fcf=None, ocf_to_np=8.37,
                      roe_3y=11.5, div_yoy=8, payout_ratio=30, np_yoy=2)
-    assert bonus_max(PARAMS, m=m_real) == 91
+    assert bonus_max(PARAMS, m=m_real) == 103
     m_missing = Metrics(symbol="B", name="某股", industry="", is_bank=False,
                         close=5.0, pb=0.6, dividend_yield=6.5, cont_div_years=12,
                         sustainable_yield=5.0, yield_basis="median_3y",
                         coverage_ocf=1.2, coverage_fcf=None, ocf_to_np=8.37,
                         roe_3y=11.5, div_yoy=8, payout_ratio=30, np_yoy=2)
-    assert bonus_max(PARAMS, m=m_missing) == 91  # 行业空+FCF=None → 剔12（不再占分母）
+    assert bonus_max(PARAMS, m=m_missing) == 103  # FCF不评分，银保/非银保无差异
     m_both = Metrics(symbol="C", name="某股", industry="", is_bank=False,
                      close=5.0, pb=0.6, dividend_yield=6.5, cont_div_years=12,
                      sustainable_yield=5.0, yield_basis="median_3y",
                      coverage_ocf=1.2, coverage_fcf=None, ocf_to_np=None,
                      roe_3y=11.5, div_yoy=8, payout_ratio=30, np_yoy=2)
-    assert bonus_max(PARAMS, m=m_both) == 78  # 双缺失 → 剔12+13
+    assert bonus_max(PARAMS, m=m_both) == 78  # 净现比缺失 → 剔25（缺失≠0分）
 
 
 def test_na_basis_marks_in_snapshot():

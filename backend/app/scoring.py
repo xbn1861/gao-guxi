@@ -137,8 +137,8 @@ def coverage_stability_bonus(m: Metrics, params: dict) -> int:
     多年覆盖倍数（coverage_ocf/fcf 任一 ≥ coverage_min）；不达标或缺失 → 0
     （缺失不当 0 分：本项为加分项，缺失即不加）。
     阶段4收尾裁决：银保覆盖稳定性**同口径计分**（覆盖能算出的项不豁免，
-    豁免只应用于"确实算不出"）；净现比/FCF 豁免保留（行级
-    np_ocf_basis/fcf_cover_basis = na_bank_insurance）。
+    豁免只应用于"确实算不出"）；净现比豁免保留（行级 np_ocf_basis =
+    na_bank_insurance）；FCF覆盖已移除独立评分（阶段6最终拍板）。
     """
     cov_min = float(params.get("value_gate", {}).get("coverage_min", 1.0))
     covs = [c for c in (m.coverage_ocf, m.coverage_fcf) if c is not None]

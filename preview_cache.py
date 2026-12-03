@@ -48,10 +48,11 @@ cache.get_df_incremental = _pure_get_df_incremental
 
 
 def inject_bank_sample(rows: list, params: dict) -> list:
-    """注入一行银保验证样本（fcf_cover/净现比均可得 → 分组分母 78 分支）。
+    """注入一行银保验证样本（净现比缺失 → 分组分母 78 分支，剔25）。
 
     preview live 行业字段恢复前，78 分支在 preview 中零覆盖；本开关强制
     生成一行标记为「银保分母验证(注入)」的样本行，复用首行 schema。
+    FCF不评分后（阶段6最终拍板），78 分支=净现比缺失剔除 25 分。
     """
     if not rows:
         return rows

@@ -175,28 +175,6 @@
       ]
     },
     {
-      "key": "fcf_cover",
-      "label": "FCF覆盖",
-      "field": "fcf_cover",
-      "type": "tiers",
-      "direction": "higher",
-      "exempt_if": "is_bank",
-      "tiers": [
-        [
-          1.5,
-          12
-        ],
-        [
-          1.2,
-          9
-        ],
-        [
-          1.0,
-          6
-        ]
-      ]
-    },
-    {
       "key": "ocf_to_np",
       "label": "净现比",
       "field": "ocf_to_np",
@@ -206,19 +184,19 @@
       "tiers": [
         [
           1.2,
-          13
+          25
         ],
         [
           1.0,
-          10
+          19
         ],
         [
           0.8,
-          7
+          13
         ],
         [
           0,
-          3
+          6
         ]
       ]
     },
