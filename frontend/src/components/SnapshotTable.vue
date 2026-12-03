@@ -12,9 +12,15 @@ defineEmits(['select'])
 const sortKey = ref('score_total')
 const sortDir = ref(-1)          // -1 降序（默认分数降序），1 升序
 
+/* 排名列表头：跟随 rank_basis（overall_fallback = 行业映射未生效的全体排名） */
+const rankLabel = computed(() => {
+  const basis = props.rows[0]?.rank_basis
+  return basis && basis !== 'overall_fallback' ? '组内排名' : '全体排名(行业未知)'
+})
+
 const COLUMNS = [
   { key: 'close', label: '现价', hide: 'hidden lg:table-cell' },
-  { key: 'dividend_yield', label: '股息%', hide: '' },
+  { key: 'sustainable_yield', label: '可持续股息%', hide: '' },
   { key: 'pb', label: 'PB', hide: '' },
   { key: 'pe', label: 'PE', hide: 'hidden lg:table-cell' },
   { key: 'roe_3y', label: 'ROE', hide: 'hidden md:table-cell' },
@@ -22,7 +28,31 @@ const COLUMNS = [
   { key: 'spread', label: '利差', hide: 'hidden xl:table-cell' },
   { key: 'cont_div_years', label: '连续分红', hide: '' },
   { key: 'div_yoy', label: '分红同比', hide: 'hidden md:table-cell' },
+  { key: 'ocf_to_np', label: '净现比', hide: 'hidden md:table-cell' },
 ]
+
+/* 可持续股息率口径标注（yield_basis） */
+const YIELD_BASIS_LABEL = { median_3y: '3年中位', min_3y: '3年最低' }
+
+/* data.json 里 score_detail 为 JSON 字符串，解析供 ScoreBadge 气泡使用 */
+function parseDetail(d) {
+  if (typeof d === 'string') {
+    try { return JSON.parse(d) } catch { return null }
+  }
+  return d
+}
+
+/* 净现比列：na 标记降级展示（阶段6最终拍板），缺失展示 — 不展示 0 */
+function ocfCell(r) {
+  if (r.np_ocf_basis === 'na_bank_insurance') return '不适用(银保)'
+  if (r.np_ocf_basis === 'na_field_missing') return '数据缺失'
+  return r.ocf_to_np ?? '—'
+}
+function ocfCellClass(r) {
+  if (r.np_ocf_basis) return 'text-terminal-gray'
+  if (r.ocf_to_np == null) return 'text-terminal-gray'
+  return r.ocf_to_np >= 0.8 ? 'text-terminal-green' : 'text-terminal-red'
+}
 
 function setSort(key) {
   if (sortKey.value === key) {
@@ -67,7 +97,7 @@ const view = computed(() => {
       <table class="w-full min-w-[860px] border-collapse text-sm">
         <thead>
           <tr class="text-terminal-gray">
-            <th class="px-2 py-2 text-left font-normal">排名</th>
+            <th class="px-2 py-2 text-left font-normal">{{ rankLabel }}</th>
             <th class="px-2 py-2 text-left font-normal">代码/名称</th>
             <th
               v-for="c in COLUMNS"
@@ -103,7 +133,16 @@ const view = computed(() => {
               <div class="text-xs text-terminal-gray">{{ r.symbol }}</div>
             </td>
             <td class="hidden lg:table-cell px-2 py-2 text-right tabular-nums">{{ r.close ?? '--' }}</td>
-            <td class="px-2 py-2 text-right tabular-nums text-terminal-red">{{ r.dividend_yield ?? '--' }}</td>
+            <td class="px-2 py-2 whitespace-nowrap text-right">
+              <div class="tabular-nums text-terminal-red">
+                {{ r.sustainable_yield ?? '—' }}
+                <span v-if="r.div_anomaly" class="ml-1 rounded border border-terminal-gold px-1 text-[10px] text-terminal-gold" title="div_anomaly">疑似特别分红</span>
+              </div>
+              <div class="text-[10px] text-terminal-gray opacity-70">
+                单年 {{ r.dividend_yield ?? '—' }}
+                <template v-if="r.yield_basis"> · {{ r.yield_basis === 'median_3y' ? '3年中位' : r.yield_basis === 'min_3y' ? '3年最低' : r.yield_basis }}</template>
+              </div>
+            </td>
             <td class="px-2 py-2 text-right tabular-nums">{{ r.pb ?? '--' }}</td>
             <td class="hidden lg:table-cell px-2 py-2 text-right tabular-nums">{{ r.pe ?? '--' }}</td>
             <td class="hidden md:table-cell px-2 py-2 text-right tabular-nums" :class="roeClass(r.roe_3y)">
@@ -115,20 +154,25 @@ const view = computed(() => {
             </td>
             <td class="px-2 py-2 text-right tabular-nums">{{ r.cont_div_years ?? '--' }}</td>
             <td class="hidden md:table-cell px-2 py-2 text-right tabular-nums">{{ r.div_yoy ?? '--' }}</td>
+            <td class="hidden md:table-cell px-2 py-2 text-right tabular-nums" :class="ocfCellClass(r)">
+              {{ ocfCell(r) }}
+            </td>
             <td class="hidden md:table-cell px-2 py-2">
               <PositionBar :value="r.price_position" />
             </td>
             <td class="px-2 py-2 text-right">
-              <ScoreBadge :score="r.score_total" :detail="r.score_detail" />
+              <ScoreBadge :score="r.score_total" :detail="parseDetail(r.score_detail)" />
             </td>
             <td class="px-2 py-2">
               <div class="flex max-w-[180px] flex-wrap gap-1">
                 <TagChip v-for="t in r.tags" :key="t" :tag="t" />
+                <span v-if="r.truncated" class="rounded border border-terminal-line px-1 text-[10px] text-terminal-gray" title="truncated">分数截断</span>
+                <span v-if="r.possible_bank_insurance" class="rounded border border-terminal-line px-1 text-[10px] text-terminal-gray" title="possible_bank_insurance">疑似银保(行业未知)</span>
               </div>
             </td>
           </tr>
           <tr v-if="!view.length">
-            <td colspan="14" class="px-2 py-10 text-center text-terminal-gray">暂无数据</td>
+            <td colspan="15" class="px-2 py-10 text-center text-terminal-gray">暂无数据</td>
           </tr>
         </tbody>
       </table>

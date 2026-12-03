@@ -36,5 +36,5 @@ defineProps({
       </div>
     </div>
   </div>
-  <span v-else class="text-terminal-gray">--</span>
+  <span v-else class="text-terminal-gray">—</span>
 </template>

@@ -13,7 +13,11 @@ const traps = computed(() => {
     {
       label: '现金流恶化',
       bad: !!r.cashflow_bad,
-      note: r.ocf_to_np != null ? `净现比 ${r.ocf_to_np}（≥0.8 达标）` : '净现比缺失',
+      note: r.np_ocf_basis === 'na_bank_insurance'
+        ? '不适用(银保)'
+        : r.ocf_to_np != null
+          ? `净现比 ${r.ocf_to_np}（≥0.8 达标）`
+          : r.np_ocf_basis === 'na_field_missing' ? '数据缺失' : '净现比缺失',
     },
     {
       label: r.div_gap_count > 0 ? `分红断档 ${r.div_gap_count} 年` : '分红断档',
@@ -40,13 +44,16 @@ const gates = computed(() => {
 })
 
 const details = computed(() => {
-  const d = props.row?.score_detail
-  if (!d) return { bonus: [], deductions: [], total: props.row?.score_total ?? '--', bonusMax: 105 }
+  let d = props.row?.score_detail
+  if (typeof d === 'string') {
+    try { d = JSON.parse(d) } catch { d = null }
+  }
+  if (!d) return { bonus: [], deductions: [], total: props.row?.score_total ?? '—', bonusMax: 103 }
   return {
     bonus: Object.entries(d.detail || {}),          // [label, pts]
     deductions: d.deductions || [],                 // [label, pts]（负数）
     total: d.total ?? props.row?.score_total,
-    bonusMax: d.bonus_max || 105,
+    bonusMax: d.bonus_max || 103,
   }
 })
 </script>

@@ -122,7 +122,7 @@ onMounted(() => load())
       source="data.json"
       :updated-at="state.generatedAt"
       :data-date="dataDate"
-      note="每日收盘后由 GitHub Actions 自动生成"
+      note="可持续股息率为硬门槛口径；行业映射恢复前分组排名未生效。每日收盘后由 GitHub Actions 自动生成"
     />
 
     <StockDrawer :row="selected" @close="selected = null" />
