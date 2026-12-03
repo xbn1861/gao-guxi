@@ -145,3 +145,20 @@ def test_non_bank_missing_exempt_from_max():
     assert detail["PB"] == 4
     assert bonus_max(_params(), m) == 4      # 上限同步剔除
     assert total_score(m, _params())["bonus_max"] == 4
+
+
+def test_div_pay_fallback_assign_dividend():
+    """DIV_PAY 可得 → 优先用；缺失 → 回退 ASSIGN_DIVIDEND_PORFIT；双缺 → None
+    （阶段6拍板 b：东财主源该科目字段名不同，含利息、覆盖倍数偏保守）。"""
+    import pandas as pd
+    from app import cleaner
+    base = {"REPORT_DATE": "2026-09-30", "NETCASH_OPERATE": 1000,
+            "NETPROFIT": 500, "CONSTRUCT_LONG_ASSET": 100}
+    ocf, fcf, payout = cleaner.cashflow_metrics(pd.DataFrame([dict(base, DIV_PAY=200)]))
+    assert fcf == round((1000 - 100) / 200, 2)          # DIV_PAY 优先
+    ocf2, fcf2, _ = cleaner.cashflow_metrics(
+        pd.DataFrame([dict(base, DIV_PAY=None, ASSIGN_DIVIDEND_PORFIT=400)]))
+    assert fcf2 == round((1000 - 100) / 400, 2)         # 回退 ASSIGN_DIVIDEND_PORFIT
+    ocf3, fcf3, _ = cleaner.cashflow_metrics(
+        pd.DataFrame([dict(base, DIV_PAY=None, ASSIGN_DIVIDEND_PORFIT=None)]))
+    assert fcf3 is None                                  # 双缺 → None（剔除分母）

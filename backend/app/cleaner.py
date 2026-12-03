@@ -454,6 +454,10 @@ def cashflow_metrics(cash_df: Optional[pd.DataFrame]) -> Tuple[Optional[float], 
             np_ = pd.to_numeric(row.get("NETPROFIT"), errors="coerce")
             capex = pd.to_numeric(row.get("CONSTRUCT_LONG_ASSET"), errors="coerce")
             div_paid = pd.to_numeric(row.get("DIV_PAY"), errors="coerce")
+            if pd.isna(div_paid):
+                # 东财主源口径：该科目字段名为 ASSIGN_DIVIDEND_PORFIT（含利息，
+                # 覆盖倍数偏保守；阶段6拍板 b，缺失≠0分映射兜底）
+                div_paid = pd.to_numeric(row.get("ASSIGN_DIVIDEND_PORFIT"), errors="coerce")
 
             if ocf_to_np is None:
                 if pd.notna(ocf) and pd.notna(np_) and np_ > 0:

@@ -155,17 +155,18 @@ def test_na_basis_field_missing_vs_bank():
 
 
 def test_na_basis_marks_in_snapshot():
-    # 行级 na 标记：真银行缓存（000001，fcf_cover=None）→ 行业名判定
+    # 行级 na 标记：真银行缓存（000001）→ 行业名判定；
+    # 映射兜底后（拍板 b）ASSIGN_DIVIDEND_PORFIT 可得 → FCF=17.02、不标 na
     import pandas as pd
     from app.snapshot import build_metrics
     now = pd.Timestamp.now()
     r = pd.Series({"symbol": "000001", "name": "平安银行", "industry": "",
                    "close": 5.0, "pb": 0.6, "pe": 5.0, "turnover": 1.0})
     m = build_metrics(r, now, PARAMS)
-    assert m.fcf_cover is None
-    assert m.fcf_cover_basis == "na_field_missing"  # 非银保+FCF缺失
+    assert m.fcf_cover == 17.02                       # DIV_PAY 缺失回退生效
+    assert m.fcf_cover_basis is None                  # 数据齐全不标 na
     m_bank = build_metrics(pd.Series({**r, "industry": "银行"}), now, PARAMS)
-    assert m_bank.fcf_cover_basis == "na_bank_insurance"  # 银保
+    assert m_bank.fcf_cover_basis == "na_bank_insurance"  # 银保（语义豁免）
 
 
 def test_div_total_by_record_date():

@@ -13,7 +13,7 @@
 - **统一校验**：多源数据逐份复核（完整性＋准确度＋跨源一致性＋脏值门禁），不合格不落缓存。
 - **数据写入规范**：所有缓存写入过写入门禁（`app/sanitize.py`）——布尔占位/百分号字符串/中文单位/空占位在落盘前统一规范化，从源头杜绝脏值（详见 `docs/数据写入规范.md`）。
 - **限流规避规范**：向限流源（东财 push2/同花顺/腾讯 ifzq）发请求必须走 Session 复用＋抖动节流，失败即停不重试探测，能缓存就缓存（规则与实测背书详见 `docs/限流规避规范.md`，机械门禁在 `tests/test_rate_limit_hygiene.py`）。
-- **回归测试**：131 例单元测试覆盖脏值清洗、行序缺陷、陈旧数据门禁、打分豁免、限流规避门禁、双源取min、80只三口径、多年化扣非、扣分互斥、分组排名、银保na标记、近似出池分类等真实事故与阶段1~6口径（`backend/tests/`）。**推送前必须 pytest 全绿（`.git/hooks/pre-push` 门禁，失败不推送；钩子源码 `scripts/pre-push`）。新环境需安装钩子：`cp scripts/pre-push .git/hooks/pre-push && chmod +x .git/hooks/pre-push`，否则推送门禁失效（钩子不随仓库提交）。**
+- **回归测试**：132 例单元测试覆盖脏值清洗、行序缺陷、陈旧数据门禁、打分豁免、限流规避门禁、双源取min、80只三口径、多年化扣非、扣分互斥、分组排名、银保na标记、近似出池分类等真实事故与阶段1~6口径（`backend/tests/`）。**推送前必须 pytest 全绿（`.git/hooks/pre-push` 门禁，失败不推送；钩子源码 `scripts/pre-push`）。新环境需安装钩子：`cp scripts/pre-push .git/hooks/pre-push && chmod +x .git/hooks/pre-push`，否则推送门禁失效（钩子不随仓库提交）。**
 - **入表复盘（回测闭环，阶段5）**：`review_history.py` 从 data.json 提交历史重建首次入攒股池日期（样本**含曾入表后出池**的股票，幸存者偏差修复），出池日期/原因**近似重算**（行级 `exit_reason_basis="approx_recalc"`、`gate_ver` 口径版本标记，非历史真实原因）；收益为近似总回报（分红按**股权登记日**截取加回（拍板 2026-12-03、实施 commit `0804f04`；边界测试三例已覆盖：入表前报告期+入表后登记日计入 / 入表前已除权排除 / 登记日缺失回退），不复利＋双边成本参数）；基准为全样本等权内部对照（`benchmark_basis="equal_weight_fallback"`，**非沪深300/中证红利**，指数基准挂账外源）。**回测框架落地验证，不构成前瞻性结论；有效结论需 ≥6 个月快照积累**（当前快照仅覆盖 1 个交易日）。
 - **bonus_max 分组化（已实施，待 live 验证）**：`bonus_max_grouped=true`（拍板 2026-12-03、实施 commit `0804f04`），行级 `bonus_max_group` 字段按**逐股分母** `bonus_max(params, m)` 生成（**fcf_cover 缺失 91 / 可得 78**，其他 103；多元化金融不误伤仍 103）。`is_bank` 按行业名判定（含"银行/保险/货币金融服务"），live 行业字段空 → 全为非银保 103 分母；**银保 91/78 分支待行业映射恢复后验证**（preview 用 `--inject-bank-sample` 覆盖 78 分支）。方案详见 `docs/阶段6-bonus_max分组化方案.md`。
 - **容错降级**：单源失败自动切换备用源，拉取失败回退过期缓存兜底，全部失败时保留既有 `data.json`，页面永不空白；限流兜底触发时停更告警退出（静默停更不可见 = 事故）。
@@ -63,9 +63,9 @@
 
 > **行业映射恢复前银行股处理（缺失一律剔除分母）**：`is_bank` 按行业名判定，live 行业字段空 → 真银行曾按非银保处理（FCF=None 占分母给 0 分、静默压 12 分）。**阶段6拍板修正：FCF/净现比=None 不论 is_bank 一律从 bonus_max 剔除**（`_exempted` 缺失即豁免）；行级标记：is_bank=True → `na_bank_insurance`（语义豁免），非银保缺失 → `na_field_missing`（数据缺失）；data.json 顶层 `industry_unknown_count` 计数，行级 `industry_unknown`/`possible_bank_insurance` 仅提示。
 
-> **FCF 可得性（live 系统性缺失，待裁决）**：实测 live 缓存 **FCF 全缺失（57/57）**、净现比全可得——根因：东财主源现金流缓存中该科目字段名为 `ASSIGN_DIVIDEND_PORFIT`（"分配股利、利润或偿付利息支付的现金"），cleaner 按 tushare 口径找 `DIV_PAY` → 映射缺失，FCF/分红率全 None（数据本身在缓存中，如 600036 最新值 6.2 亿）。**live 当前不存在 103 分母，全部 91**；"FCF 可得者 103 分母"的验证待 FCF 可得性解决后再做。demo 分母分布（91/78 混合）**不代表 live 实际分布（live 当前全 91）**。方案待裁决（不擅自改）：A. cleaner 映射兜底（DIV_PAY 缺失回退 ASSIGN_DIVIDEND_PORFIT，改动最小）；B. 改用 tushare 主源拉 div_payref；C. 现金流覆盖 12 分降权；D. 保留但标注"live 不可用"。
+> **FCF 可得性（已修，拍板 b）**：曾系统性缺失（57/57）——根因：东财主源现金流缓存中该科目字段名为 `ASSIGN_DIVIDEND_PORFIT`（"分配股利、利润或偿付利息支付的现金"），cleaner 按 tushare 口径找 `DIV_PAY` → 映射缺失，FCF/分红率全 None。**拍板 b 修正：DIV_PAY 缺失回退 ASSIGN_DIVIDEND_PORFIT（含利息，覆盖倍数偏保守），修后 preview 分母分布 103×25 / 91×32**；demo 分母分布（91/78 混合）**不代表 live 实际分布**。双缺失仍剔除分母（缺失≠0分）。
 
-> **ASSIGN_DIVIDEND_PORFIT 口径确认（2026-12-03，按缓存字段事实）**：当前期可得（600036 2026Q3 累计 545 亿实测）✓；**含利息，不等于纯分红**——东财 316 字段中**无单独"分配股利"（不含利息）字段**（现金流量表标准科目即含利息）；利息字段不可靠（PAY_INTEREST=None，银行利息计在 PAY_INTEREST_COMMISSION 1086 亿）。**推荐 b：保守接受 ASSIGN_DIVIDEND_PORFIT**（README 注明"分母含利息，覆盖倍数偏保守"）——依据：①与 tushare 备用源 div_payref 同名同口径，一致性好；②偏保守方向与"求稳不追高"一致；③a) 减利息需按企业类型区分（银行利息为吸收存款利息且已豁免 FCF），复杂度高收益有限；④c) OCF 覆盖分母同问题。**待拍板后修 cleaner 映射，修完重跑 preview 输出分母分布与排名对比。**
+> **ASSIGN_DIVIDEND_PORFIT 口径确认（2026-12-03，按缓存字段事实）**：当前期可得（600036 2026Q3 累计 545 亿实测）✓；**含利息，不等于纯分红**——东财 316 字段中**无单独"分配股利"（不含利息）字段**（现金流量表标准科目即含利息）；利息字段不可靠（PAY_INTEREST=None，银行利息计在 PAY_INTEREST_COMMISSION 1086 亿）。**推荐 b：保守接受 ASSIGN_DIVIDEND_PORFIT**（README 注明"分母含利息，覆盖倍数偏保守"）——依据：①与 tushare 备用源 div_payref 同名同口径，一致性好；②偏保守方向与"求稳不追高"一致；③a) 减利息需按企业类型区分（银行利息为吸收存款利息且已豁免 FCF），复杂度高收益有限；④c) OCF 覆盖分母同问题。**已拍板修（commit 见最新 strategy-step6），修后重跑 preview：分母 103×25/91×32。**
 
 额外加分：PB 处于近 5 年最低 10% 分位 +5（需 ROE≥10 ∩ 分红未降 ∩ 覆盖达标，`pb_bonus_blocked_reason` 标记阻断原因）；买点位置≤30% +3。
 
@@ -187,7 +187,7 @@ backend/.venv/bin/python review_history.py
 #   首次运行 2027-01-01 08:30；日志 docs/复盘日志.log；失败非0退出码可见；
 #   幂等：同日重跑覆盖 docs/回测样本表.csv 且结果一致；无快照返回 1、无攒股池记录返回 0，均不写缓存。
 
-# 5) 回归测试（131 例：脏值清洗/行序/陈旧门禁/打分豁免/限流规避/阶段1~6口径）
+# 5) 回归测试（132 例：脏值清洗/行序/陈旧门禁/打分豁免/限流规避/阶段1~6口径）
 backend/.venv/bin/python -m pytest tests/ -q
 
 # 6) 启动前端
