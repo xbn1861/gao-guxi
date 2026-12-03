@@ -106,7 +106,7 @@ def _value_gate_pass(m, vg: dict, web_cont: dict | None = None) -> bool:
     """价值白马硬门槛（量化画像）：连续分红≥N年 / 股息率≥X / 分红率 30~70。
 
     连续分红年数取本地计算与网页映射（盈慢网）的较大值：本地分红缓存
-    窗口不足 N 年时由网页映射补齐；baostock 12 年回填完成后本地为主。
+    窗口不足 N 年时由网页映射补齐（盈慢网）。
     分红率数据不足以评估时放行，交打分层。
     """
     cont_min = int(vg.get("cont_div_min", 10))

@@ -4,8 +4,9 @@
 按 build_snapshot 同样的预筛选出候选股，逐只用带 TTL 的缓存层拉取
 五类数据（分红/财务/现金流/PB历史/日K），写入 backend/cache/。
 
-填充期数据源策略：baostock 优先（自建服务器无反爬限流、速度快），
-东财兜底——本机 IP 对东财高频请求易被限流。
+数据源策略：直接走 fetcher 多源链（东财→腾讯/新浪/同花顺→Tushare 预留），
+本机 IP 对东财高频请求易被限流，逐只节流 + 失败冷却。baostock 已移出
+（12-03 账号被拉黑）。
 """
 import sys
 import time
@@ -17,7 +18,7 @@ sys.path.insert(0, str(ROOT / "backend"))
 
 import pandas as pd
 
-from app import baostock_source, cache, fetcher
+from app import cache, fetcher
 from app.params import load_params
 
 params = load_params(refresh=True)
@@ -47,19 +48,8 @@ ttl_f = params.get("cache", {}).get("fundamental_ttl_days", 5)
 ttl_pb = params.get("cache", {}).get("pb_hist_ttl_days", 5)
 now = pd.Timestamp.now()
 
-BS_FN = {"dividend": baostock_source.dividend,
-         "financial": baostock_source.financial,
-         "cashflow": baostock_source.cashflow}
-
-
 def fetch_fundamental(kind: str, sym: str):
-    """填充期 baostock 优先（无反爬限流），空结果回退 fetcher 多源链。"""
-    try:
-        df = BS_FN[kind](sym)
-        if df is not None and not df.empty:
-            return df
-    except Exception:
-        pass
+    """基本面数据：直接走 fetcher 多源链（东财→Tushare 预留）。"""
     return getattr(fetcher, f"fetch_{kind}")(sym)[0]
 
 
@@ -109,13 +99,6 @@ _kline_rank = None           # 探测后的源排序 [(name, fn)]
 _tencent_last = [0.0]        # 腾讯节流锚点
 _last_reprobe = [0.0]        # 上次重探时间（全源失败后自动重探，让解禁的源回池）
 
-def _kline_baostock(sym, s, e):
-    from datetime import datetime, timedelta
-    if not s:   # 全量窗口：腾讯 501 时由 baostock 兜底，默认 400 天
-        s = (datetime.now() - timedelta(days=400)).strftime("%Y-%m-%d")
-    df = baostock_source.history(sym, s, e)
-    return df if df is not None and not df.empty else None
-
 def _kline_east(sym, s, e):
     return fetcher.fetch_hist(sym, s, e)
 
@@ -123,7 +106,6 @@ def _probe_kline_sources():
     """连通性+速度探测：小样本拉取 sz000001，按延迟升序返回可用源。"""
     from datetime import datetime, timedelta
     cands = [("tencent", _kline_tencent),
-             ("baostock", _kline_baostock),
              ("east", _kline_east)]
     # 动态窗口：近 30 天，跨年/跨节假日也能取到数据
     start = (datetime.now() - timedelta(days=30)).strftime("%Y-%m-%d")

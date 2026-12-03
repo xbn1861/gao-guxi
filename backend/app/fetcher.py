@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """多数据源获取层。
 
-- 每类数据定义源链（主源 → 备用源 → baostock/Tushare 预留），逐源尝试，
+- 每类数据定义源链（主源 → 备用源 → Tushare 预留），逐源尝试，
   全部失败返回 None 由上层降级，而不是抛错中断整表。
 - 列名映射集中在这一层，接口随数据源改版变动时只改这里。
 """
@@ -99,14 +99,48 @@ def _spot_tx() -> pd.DataFrame:
 
 
 def _spot_industry_map() -> dict:
-    from . import baostock_source
-    return baostock_source.industry_map()
+    """东财 clist 全市场行业映射：f12 代码 → f100 行业，翻页拉全市场。
+
+    替代已失效的 baostock 行业映射（12-03 账号被拉黑）。成功即落盘
+    cache/industry_map.json，失败读上次成功映射兜底（push2 对本机 IP
+    间歇性限流），都没有才由 fetch_spot 降级为空。
+    """
+    import json
+    from pathlib import Path
+    import requests
+    cache_file = Path(__file__).resolve().parent.parent / "cache" / "industry_map.json"
+    url = "https://push2.eastmoney.com/api/qt/clist/get"
+    out: dict = {}
+    for pn in range(1, 30):
+        r = requests.get(url, params={
+            "pn": pn, "pz": 500, "po": 1, "np": 1, "fltt": 2, "invt": 2,
+            "fid": "f12", "fs": "m:0+t:6,m:0+t:80,m:1+t:2,m:1+t:23,m:0+t:81+s:2048",
+            "fields": "f12,f100"}, timeout=30,
+            headers={"User-Agent": "Mozilla/5.0"})
+        diff = (r.json().get("data") or {}).get("diff") or []
+        for d in diff:
+            out[str(d["f12"])] = d.get("f100") or ""
+        if len(diff) < 500:
+            break
+    if out:
+        try:
+            cache_file.parent.mkdir(exist_ok=True)
+            cache_file.write_text(json.dumps(out, ensure_ascii=False))
+        except Exception:
+            pass
+        return out
+    if cache_file.exists():
+        try:
+            return json.loads(cache_file.read_text())
+        except Exception:
+            pass
+    return out
 
 
 def fetch_spot() -> pd.DataFrame:
     """全市场实时快照（东财→腾讯双源）：代码/名称/最新价/PE/PB/换手率/总市值 + 行业。
 
-    两家快照接口都不含行业列，行业来自 baostock 全市场行业映射（一次调用）；
+    两家快照接口都不含行业列，行业来自东财 clist f100 行业映射（一次调用）；
     映射失败时行业降级为空字符串，行业黑名单过滤自然放行，不中断整表。
     """
     df = None
@@ -143,26 +177,20 @@ def _hist_east(symbol: str, start: str, end: str, adjust: str) -> pd.DataFrame:
                   start_date=start, end_date=end, adjust=adjust)
 
 
-def _hist_baostock(symbol: str, start: str, end: str, adjust: str) -> pd.DataFrame:
-    from . import baostock_source
-    return baostock_source.history(symbol, start, end)
-
-
 def fetch_hist(symbol: str, start: str, end: str, adjust: str = "qfq") -> pd.DataFrame:
-    """个股日K历史（前复权，东财→baostock），用于位置% 计算。start/end: '20251201'。"""
+    """个股日K历史（前复权，东财单源），用于位置% 计算。start/end: '20251201'。"""
     import os
     if os.environ.get("GAO_GUXI_KLINE_OFFLINE") == "1":
         # 盘前无新bar或东财限流时用：跳过逐只重试，直接走缓存兜底
         raise RuntimeError(f"kline 离线开关生效，跳过拉取: {symbol}")
-    df, _ = _try_sources([("东财", lambda s: _hist_east(s, start, end, adjust)),
-                          ("baostock", lambda s: _hist_baostock(s, start, end, adjust))],
+    df, _ = _try_sources([("东财", lambda s: _hist_east(s, start, end, adjust))],
                          symbol, kind="kline")
     if df is None:
         raise RuntimeError(f"日K历史全源失败: {symbol}")
     return df
 
 
-# ---------- 分红：东财 → 新浪 → baostock → Tushare(预留) ----------
+# ---------- 分红：东财 → Tushare(预留) ----------
 
 def _div_east(symbol: str) -> pd.DataFrame:
     import akshare as ak
@@ -188,7 +216,7 @@ def fetch_dividend(symbol: str) -> Tuple[Optional[pd.DataFrame], Optional[str]]:
     东财优先：新浪明细缺「每股股利」列会被校验拒收，且 _try_sources
     只看非空不看列名，新浪在前会堵住东财（12-02 实测）。
     """
-    return _try_sources([("东财", _div_east), ("baostock", _div_baostock),
+    return _try_sources([("东财", _div_east),
                          ("Tushare", _tushare_div)], symbol, kind="dividend")
 
 
@@ -197,12 +225,7 @@ def _tushare_div(symbol: str):
     return tushare_source.dividend(symbol)
 
 
-def _div_baostock(symbol: str):
-    from . import baostock_source
-    return baostock_source.dividend(symbol)
-
-
-# ---------- 财务：新浪 → 同花顺摘要 → baostock → Tushare(预留) ----------
+# ---------- 财务：新浪 → 同花顺摘要 → Tushare(预留) ----------
 
 def _fin_sina(symbol: str) -> pd.DataFrame:
     import akshare as ak
@@ -217,7 +240,6 @@ def _fin_ths(symbol: str) -> pd.DataFrame:
 def fetch_financial(symbol: str) -> Tuple[Optional[pd.DataFrame], Optional[str]]:
     """财务指标（ROE/资产负债率/净利润增速），多源容错。"""
     return _try_sources([("新浪", _fin_sina), ("同花顺", _fin_ths),
-                         ("baostock", _fin_baostock),
                          ("Tushare", _tushare_fin)], symbol, kind="financial")
 
 
@@ -226,12 +248,7 @@ def _tushare_fin(symbol: str):
     return tushare_source.financial(symbol)
 
 
-def _fin_baostock(symbol: str):
-    from . import baostock_source
-    return baostock_source.financial(symbol)
-
-
-# ---------- 现金流：东财 → baostock → Tushare(预留) ----------
+# ---------- 现金流：东财 → Tushare(预留) ----------
 
 def _exchange_prefix(symbol: str) -> str:
     """'601398' → 'SH'；0/3开头→SZ，4/8→BJ。"""
@@ -256,13 +273,8 @@ def _cf_tushare(symbol: str):
 
 def fetch_cashflow(symbol: str) -> Tuple[Optional[pd.DataFrame], Optional[str]]:
     """现金流量表，多源容错，用于净现比与 FCF 覆盖倍数。"""
-    return _try_sources([("东财", _cf_east), ("baostock", _cf_baostock),
+    return _try_sources([("东财", _cf_east),
                          ("Tushare", _cf_tushare)], symbol, kind="cashflow")
-
-
-def _cf_baostock(symbol: str):
-    from . import baostock_source
-    return baostock_source.cashflow(symbol)
 
 
 # ---------- 估值历史（PB 分位） ----------
@@ -273,25 +285,26 @@ def _pb_hist_lg(symbol: str):
     return _retry(ak.stock_a_indicator_lg, symbol=symbol)
 
 
-def _pb_hist_baostock(symbol: str):
-    from . import baostock_source
-    from datetime import datetime, timedelta
-    start = (datetime.now() - timedelta(days=365 * 7)).strftime("%Y-%m-%d")
-    end = datetime.now().strftime("%Y-%m-%d")
-    return baostock_source.valuation_history(symbol, start, end)
+def _pb_hist_em(symbol: str) -> pd.DataFrame:
+    """东财个股估值历史（stock_value_em）：数据日期/市净率 → trade_date/pb。"""
+    import akshare as ak
+    df = _retry(ak.stock_value_em, symbol=symbol)
+    if df is None or df.empty:
+        return df
+    df = df.rename(columns={"数据日期": "trade_date", "市净率": "pb"})
+    return df[["trade_date", "pb"]]
 
 
 def fetch_pb_history(symbol: str) -> Tuple[Optional[pd.DataFrame], Optional[str]]:
-    """个股估值历史：trade_date/pe/pb，用于 PB 分位。
+    """个股估值历史：trade_date/pb，用于 PB 分位。
 
-    乐咕接口（stock_a_indicator_lg）在新版 akshare 已移除，
-    改走 baostock 日K自带估值字段（pbMRQ/peTTM，免费无需注册）。
+    乐咕接口（stock_a_indicator_lg）在新版 akshare 已移除，baostock 已移出
+    （12-03 账号被拉黑），改走东财 stock_value_em（日频 PB 历史，7 年+）。
     """
     import akshare as ak
-    sources = []
+    sources = [("东财估值", _pb_hist_em)]
     if hasattr(ak, "stock_a_indicator_lg"):
-        sources.append(("乐咕乐股", lambda s: _pb_hist_lg(s)))
-    sources.append(("baostock", lambda s: _pb_hist_baostock(s)))
+        sources.insert(0, ("乐咕乐股", lambda s: _pb_hist_lg(s)))
     return _try_sources(sources, symbol, kind="pb_hist")
 
 

@@ -29,7 +29,7 @@
    ▼ 80 只入表打分
 ```
 
-> 连续分红年数取「本地计算 ∨ 盈慢网映射」较大值：本地分红缓存窗口不足时由网页映射补齐（107+ 只实测），baostock 12 年回填完成后本地自动为主。
+> 连续分红年数取「本地计算 ∨ 盈慢网映射」较大值：本地分红缓存窗口不足时由网页映射补齐（107+ 只实测）。
 
 ## 五要素打分体系（基础分 ≈100）
 
@@ -63,7 +63,7 @@
 ## 架构与每日流程
 
 ```
-数据源：AkShare(腾讯/东财) ── 腾讯ifzq日K ── baostock ── 盈慢网(连续分红年数)
+数据源：AkShare(腾讯/东财) ── 腾讯ifzq日K ── 东财估值历史 ── 盈慢网(连续分红年数)
    ▼
 本地定时任务（每交易日 18:30，境内网络直连）
    ├── 环境清洗 local_update.sh  去串包 PYTHONPATH / 豁免系统代理（境内源直连）
@@ -166,7 +166,7 @@ pnpm dev                          # http://localhost:5173
 ## 致谢
 
 - [AkShare](https://github.com/akfamily/akshare) — 行情、财务与分红数据主源
-- [baostock](http://www.baostock.com) — 行业映射、估值历史、日K与财务数据源
+- [AkShare](https://akshare.akfamily.xyz) — 全部行情与基本面数据源（东财/腾讯/新浪/同花顺）
 - [盈慢网](https://www.yingman.com/fenhong) — 连续分红年数映射数据源
 
 ## 免责声明
