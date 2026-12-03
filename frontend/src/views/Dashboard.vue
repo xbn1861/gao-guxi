@@ -72,21 +72,19 @@ onMounted(() => load())
     />
 
     <main class="mx-auto w-full max-w-[1200px] flex-1 px-6 pb-10">
-      <!-- Hero：Apple 风格渐变大标题 -->
-      <section class="pb-8 pt-12 text-center">
+      <!-- Hero：精简单行，信息真实（截至日期 + 入池统计） -->
+      <section class="pb-5 pt-8 text-center">
         <h1
-          class="bg-gradient-to-r bg-clip-text text-4xl font-semibold tracking-tight text-transparent sm:text-5xl"
+          class="bg-gradient-to-r bg-clip-text text-3xl font-semibold tracking-tight text-transparent"
           style="background-image: linear-gradient(90deg, var(--grad-from), var(--grad-to))"
         >
           A股高股息监测
         </h1>
-        <!-- 副标题：三个胶囊短语，与大标题形成层次 -->
-        <div class="mt-5 flex flex-wrap items-center justify-center gap-3">
-          <span
-            v-for="t in ['攒股收息', '每日更新', '逐股体检']"
-            :key="t"
-            class="rounded-full bg-terminal-panel px-4 py-1.5 text-sm font-medium tracking-wide text-terminal-gray"
-          >{{ t }}</span>
+        <div class="mt-2 text-sm text-terminal-gray">
+          攒股收息 · 入表
+          <span class="tabular-nums text-terminal-red">{{ stats.zangu ?? 0 }}</span>
+          / 候选 <span class="tabular-nums">{{ stats.total ?? 0 }}</span>
+          <template v-if="dataDate"> · 数据截至 <span class="tabular-nums">{{ dataDate }}</span></template>
         </div>
       </section>
 
