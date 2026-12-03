@@ -61,7 +61,11 @@ def pb_percentile(pb_hist: pd.DataFrame, current_pb: Optional[float],
 
 def _fy_of(report) -> Optional[int]:
     try:
-        return int(str(report)[:4])
+        s = str(report)
+        # 毫秒时间戳（旧缓存 to_json 残留）→ 年份，避免取前4位成 9782 年
+        if s.isdigit() and len(s) >= 12:
+            return int(pd.to_datetime(int(s), unit="ms").year)
+        return int(s[:4])
     except Exception:
         return None
 

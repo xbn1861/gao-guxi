@@ -34,8 +34,10 @@ def _write(path: Path, df: pd.DataFrame) -> None:
     if stats:
         log.info("写入门禁清洗[%s]: %s", path.stem, stats)
     path.parent.mkdir(parents=True, exist_ok=True)
-    # to_json 处理 numpy 类型与 NaN→null，round-trip 后 cleaner 层按列名容错读取
-    rows = json.loads(df.to_json(orient="records", force_ascii=False))
+    # to_json 处理 numpy 类型与 NaN→null，round-trip 后 cleaner 层按列名容错读取；
+    # date_format="iso"：日期列保持 ISO 字符串，否则 datetime 被写成毫秒时间戳
+    #（2026-12-03 实测：分红报告期变 978220800000，_fy_of 取前4位成 9782 年，cont 全废）
+    rows = json.loads(df.to_json(orient="records", force_ascii=False, date_format="iso"))
     path.write_text(json.dumps({"date": date.today().isoformat(), "rows": rows},
                                ensure_ascii=False), encoding="utf-8")
 

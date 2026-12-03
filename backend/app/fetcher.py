@@ -47,11 +47,16 @@ def _try_sources(providers: List[Tuple[str, Callable]], symbol: str,
     「报告期」会被缓存层拒收，但非空 df 会堵住同花顺/baostock）。
     """
     from . import validator   # 延迟导入：validator 反向依赖本模块的列别名常量
+    from .sanitize import sanitize_df
     for name, fn in providers:
         try:
             df = fn(symbol)
             if df is not None and not df.empty:
                 if kind:
+                    # 先清洗再校验：源脏值（%字符串/布尔占位/中文单位）在进校验前规范化
+                    df, stats = sanitize_df(df)
+                    if stats:
+                        log.info("源数据预清洗[%s/%s]: %s", name, symbol, stats)
                     ok, issues = validator.validate_df(kind, df)
                     if not ok:
                         log.warning("数据源[%s] %s 校验不合格(%s)，换下一源: %s",
