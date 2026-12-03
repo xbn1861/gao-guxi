@@ -6,7 +6,8 @@ strategy_params.json（见 params.py）。加分项基础满分 105（可由配�
 另加「PB历史低位」等额外因子。
 
 新增防价值陷阱因子（通过 params.deductions 数据驱动，不在代码里写死）：
-- 分红断档：div_gap_count ≥ 1 → 扣分（默认 -10），可配置直接踢出攒股池；
+- 分红断档：历史断档口径（div_gap_count 历史分红断档年数，与硬门槛 cont≥10
+  为不同维度，不冲突），≥1 → 扣分（默认 -10），可配置直接踢出攒股池；
 - PB历史低位：当前 PB 处于近 5 年最低 10% → 额外加分（默认 +5）。
 """
 from dataclasses import dataclass
@@ -92,9 +93,36 @@ def pb_percentile_bonus(m: Metrics, params: dict) -> int:
     return rule.get("points", 0)
 
 
+def coverage_stability_bonus(m: Metrics, params: dict) -> int:
+    """分红覆盖稳定性（阶段3失效项替换）：多年现金流覆盖达标 → 原分红率分值。
+
+    替换"分红有边界/分红率"单年评分项（硬门槛后区分度低），基于任务2的
+    多年覆盖倍数（coverage_ocf/fcf 任一 ≥ coverage_min）；不达标或缺失 → 0
+    （缺失不当 0 分：本项为加分项，缺失即不加）。
+    """
+    rule = params.get("coverage_stability", {})
+    cov_min = float(params.get("value_gate", {}).get("coverage_min", 1.0))
+    covs = [c for c in (m.coverage_ocf, m.coverage_fcf) if c is not None]
+    if not covs or max(covs) < cov_min:
+        return 0
+    return int(rule.get("points", 6))
+
+
 def total_score(m: Metrics, params: dict) -> dict:
     """主入口：加分明细（含 PB 分位额外加分）、扣分明细与总分。"""
-    detail = P.compute_bonus(m, params)
+    if params.get("stale_rule_mode", "replace") == "replace":
+        # 失效项替换（阶段3）："分红有边界/分红率"单年评分区分度低，
+        # 改为分红覆盖稳定性（多年现金流覆盖），权重沿用原规则分值
+        import copy
+        p2 = copy.deepcopy(params)
+        p2["bonus"] = [r for r in p2.get("bonus", [])
+                       if r.get("key") != "payout_ratio"]
+        detail = P.compute_bonus(m, p2)
+        cs = coverage_stability_bonus(m, params)
+        if cs:
+            detail["分红覆盖稳定性"] = cs
+    else:
+        detail = P.compute_bonus(m, params)
     extra = pb_percentile_bonus(m, params)
     if extra:
         label = params.get("pb_percentile", {}).get("label", "PB历史低位")

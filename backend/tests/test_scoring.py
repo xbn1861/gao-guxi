@@ -52,16 +52,17 @@ def test_gate_change_via_config():
 
 def test_full_pass_stock():
     """四大门槛全中 + PB历史低位加分。"""
-    m = _m(is_csoe=True, pb_percentile=0.08)
+    m = _m(is_csoe=True, pb_percentile=0.08, coverage_ocf=1.2, coverage_fcf=0.8)
     score = total_score(m, PARAMS)
     gates = check_gates(m, PARAMS)
     pool, _ = classify(m, gates, PARAMS)
     assert all(gates.values())
     assert pool == POOL_ZANGU
-    # 股息12+分红增长6+分红率6+ROE6+PB6+央企2+行业3+买点2+盈利成长5 = 48
+    # 股息12+分红增长6+覆盖稳定性6（原分红率替换为多年覆盖）+ROE6+PB6+央企2+行业3+买点2+盈利成长5 = 48
     # + PB历史低位5 = 53；净现比/FCF/连续分红为银行豁免或缺失，不计分不占上限
     assert score["total"] == 53
     assert score["detail"]["PB历史低位"] == 5
+    assert score["detail"]["分红覆盖稳定性"] == 6
 
 
 def test_div_no_growth_zero_and_deduct():
@@ -135,7 +136,7 @@ def test_div_gap_deduction():
     """分红连续性：5年内断档 → 扣10分。"""
     m = _m(div_gap_count=1)
     deductions = compute_deductions(m, PARAMS)
-    assert ("分红断档", -10) in deductions
+    assert ("历史分红断档", -10) in deductions
 
 
 def test_div_gap_kickout_config():

@@ -2,6 +2,11 @@
  "version": "2.3",
  "truncate_cap": 80,
  "growth_years": 3,
+ "stale_rule_mode": "replace",
+ "coverage_stability": {
+   "enabled": true,
+   "points": 6
+ },
  "rank_group_map": {
    "银行": ["银行"],
    "保险": ["保险", "多元化金融"]
@@ -121,7 +126,7 @@
    "tiers": [
     [
      90,
-     2
+     0
     ],
     [
      70,
@@ -348,7 +353,7 @@
    "points": -6
   },
   {
-   "label": "分红断档",
+   "label": "历史分红断档",
    "field": "div_gap_count",
    "op": ">=",
    "value": 1,
