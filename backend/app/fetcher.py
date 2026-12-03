@@ -208,17 +208,20 @@ def fetch_spot() -> pd.DataFrame:
     映射失败时行业降级为空字符串，行业黑名单过滤自然放行，不中断整表。
     """
     df = None
+    spot_source = ""
     for name, fn in (("腾讯", _spot_tx), ("东财", _spot_em)):
         try:
             df = fn()
             if df is not None and not df.empty:
                 log.info("全市场快照源[%s] %d 只", name, len(df))
+                spot_source = name
                 break
             log.warning("数据源[%s] 全市场快照为空", name)
         except Exception as e:
             log.warning("数据源[%s] 全市场快照失败: %s", name, e)
     if df is None or df.empty:
         raise RuntimeError("全市场快照全源失败（东财/腾讯）")
+    df.attrs["spot_source"] = spot_source  # PE 口径标记用（腾讯=TTM/东财=动态）
     try:
         ind = _spot_industry_map()
     except Exception as e:

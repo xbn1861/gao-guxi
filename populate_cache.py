@@ -26,20 +26,10 @@ pf = params.get("prefilter", {})
 blacklist = set(params.get("vetoes", {}).get("industry_blacklist", []))
 
 spot = fetcher.fetch_spot()
-ind = spot["industry"].fillna("")
-blacklisted = ind.apply(lambda x: any(k in x for k in blacklist))
-cand = spot[
-    (spot["pb"].fillna(9) <= pf.get("pb_max", 1.3))
-    # PE 只做排除（亏损/缺失出局，量化画像 2026-12-02），不设估值上限
-    & (spot["pe"].fillna(0) > 0)
-    & (spot["pe"].fillna(0) <= pf.get("pe_max", 999.0))
-    & (spot["turnover"].fillna(9) <= pf.get("turnover_max", 1.5))
-    & (~blacklisted)
-]
-if pf.get("skip_st", True):
-    cand = cand[~cand["name"].str.contains("ST")]
-# 仅沪深主板：60/00 开头（沪主板/深主板），剔除科创板/创业板/北交所
-cand = cand[cand["symbol"].astype(str).str.zfill(6).str.match(r"^(60|00)")]
+# 第一段预筛与 snapshot.py 共用同一函数（改门槛两处自动同步，杜绝漏一处混入）
+from app.snapshot import first_stage_candidates  # noqa: E402
+
+cand = first_stage_candidates(spot, params)
 
 symbols = [str(s).zfill(6) for s in cand["symbol"]]
 print(f"预筛候选 {len(symbols)} / {len(spot)} 只，开始填充缓存", flush=True)

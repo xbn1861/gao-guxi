@@ -21,6 +21,35 @@ log = logging.getLogger(__name__)
 ROOT = Path(__file__).resolve().parent.parent.parent  # 仓库根目录
 
 
+def first_stage_candidates(spot: pd.DataFrame, params: dict) -> pd.DataFrame:
+    """第一段行情宽松筛（snapshot.py 与 populate_cache.py 共用，改门槛自动同步）。
+
+    PB≤1.3 · PE>0（亏损排除）· PE_TTM 上限（默认20，银行/保险分组阈值）·
+    换手≤1.5% · 沪深主板 · 剔ST/夕阳行业黑名单。
+    """
+    pf = params.get("prefilter", {})
+    ind = spot["industry"].fillna("")
+    blacklist = set(params.get("vetoes", {}).get("industry_blacklist", []))
+    blacklisted = ind.apply(lambda x: any(k in x for k in blacklist))
+    # PE_TTM 上限激活（默认20）：避免低PB高PE价值陷阱；银行/保险用行业分组阈值
+    pe_max = pf.get("pe_max", 20.0)
+    pe_max_fi = pf.get("pe_max_fi", 30.0)
+    is_fi = ind.apply(lambda x: any(k in x for k in ("银行", "保险", "货币金融服务")))
+    pe_cap = pd.Series(pe_max, index=spot.index)
+    pe_cap[is_fi] = pe_max_fi
+    cand = spot[
+        (spot["pb"].fillna(9) <= pf.get("pb_max", 1.3))
+        & (spot["pe"].fillna(0) > 0)      # PE 只做亏损排除（缺失出局）
+        & (spot["pe"].fillna(0) <= pe_cap)
+        & (spot["turnover"].fillna(9) <= pf.get("turnover_max", 1.5))
+        & (~blacklisted)
+    ]
+    if pf.get("skip_st", True):
+        cand = cand[~cand["name"].str.contains("ST")]
+    # 仅沪深主板：60/00 开头（剔除科创板/创业板/北交所）
+    return cand[cand["symbol"].astype(str).str.zfill(6).str.match(r"^(60|00)")]
+
+
 def build_metrics(r: pd.Series, now: pd.Timestamp, params: dict) -> scoring.Metrics:
     """对单只候选股多源拉取并组装 Metrics（缺失降级，不报错）。
 
@@ -198,25 +227,10 @@ def build_snapshot(trade_day: date = None, save: bool = True) -> pd.DataFrame:
     params = load_params(refresh=True)
     now = pd.Timestamp.now()
     spot = fetcher.fetch_spot()
-    # 预筛：放宽阈值（来自参数）+ 行业黑名单，控制逐股拉取的候选量。
-    # 黑名单按关键词包含匹配：行业名可能来自东财（"造纸"）或 baostock
-    # 证监会分类（"C22造纸及纸制品业"），精确匹配跨口径会失效。
-    blacklist = set(params.get("vetoes", {}).get("industry_blacklist", []))
-    pf = params.get("prefilter", {})
-    ind = spot["industry"].fillna("")
-    blacklisted = ind.apply(lambda x: any(k in x for k in blacklist))
-    cand = spot[
-        (spot["pb"].fillna(9) <= pf.get("pb_max", 1.3))
-        # PE 只做排除（亏损/缺失出局，量化画像 2026-12-02），不设估值上限
-        & (spot["pe"].fillna(0) > 0)
-        & (spot["pe"].fillna(0) <= pf.get("pe_max", 999.0))
-        & (spot["turnover"].fillna(9) <= pf.get("turnover_max", 1.5))
-        & (~blacklisted)
-    ]
-    if pf.get("skip_st", True):
-        cand = cand[~cand["name"].str.contains("ST")]
-    # 仅沪深主板：60/00 开头（剔除科创板/创业板/北交所）
-    cand = cand[cand["symbol"].astype(str).str.zfill(6).str.match(r"^(60|00)")]
+    pe_source = ("腾讯TTM" if "腾讯" in str(spot.attrs.get("spot_source", ""))
+                 else "东财动态" if "东财" in str(spot.attrs.get("spot_source", "")) else "")
+    # 预筛：放宽阈值（来自参数）+ 行业黑名单，控制逐股拉取的候选量（两处共用）。
+    cand = first_stage_candidates(spot, params)
     log.info("预筛候选 %d / %d 只", len(cand), len(spot))
 
     teny = fetcher.fetch_10y_yield(          # 全程只需调一次（宏观慢变量）
@@ -336,6 +350,7 @@ def build_snapshot(trade_day: date = None, save: bool = True) -> pd.DataFrame:
             log.warning("警报 %s %s: %s", m.symbol, m.name, alerts)
 
     df = pd.DataFrame(rows)
+    df.attrs["pe_source"] = pe_source
     if vg.get("enabled", False):
         log.info("价值白马硬门槛剔除 %d 只，入表 %d 只", skipped, len(df))
     if not df.empty:

@@ -136,10 +136,22 @@ def main() -> None:
             teny = float(params.get("display", {}).get("teny_fallback", 2.0))
             raw = demo_snapshot_rows(params, teny)
             raw.sort(key=lambda x: x["score_total"], reverse=True)
+            pe_source, source_mixed = "", False
         else:
             from app.fetcher import fetch_10y_yield
             teny = fetch_10y_yield(params.get("display", {}).get("teny_fallback", 2.0))
-            raw = build_snapshot(save=False).to_dict("records")
+            snap_df = build_snapshot(save=False)
+            raw = snap_df.to_dict("records")
+            pe_source = str(snap_df.attrs.get("pe_source", ""))
+            # PE 口径标记：东财=动态PE/腾讯=TTM；与上次快照源不同即标 source_mixed
+            prev_pe_source = None
+            try:
+                prev_json = json.loads(OUT.read_text(encoding="utf-8"))
+                prev_pe_source = prev_json.get("pe_source")
+            except Exception:
+                pass
+            source_mixed = bool(prev_pe_source and pe_source
+                                and prev_pe_source != pe_source)
 
         data = {
             "status": "ok",
@@ -148,6 +160,8 @@ def main() -> None:
             "source": "demo" if args.demo else "live",
             "teny_yield": teny,
             "params_version": params.get("version"),
+            "pe_source": pe_source,
+            "source_mixed": source_mixed,
             "bonus_max": bonus_max(params),
             "rows": [row_to_dict(r) for r in raw],
         }
