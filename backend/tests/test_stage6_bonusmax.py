@@ -110,6 +110,23 @@ def test_bank_denominator_per_stock_two_scenarios():
     assert bonus_max(PARAMS, m=m_cons) == 78
 
 
+def test_industry_unknown_mark():
+    # 行业映射恢复前，行业空的真银行被当非银保（FCF=None 占分母给0分、无na标记）——
+    # 行级 industry_unknown/possible_bank_insurance 仅标记提示，不改计分
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
+    from build_static import row_to_dict
+    row = row_to_dict({"symbol": "600036", "name": "招商银行", "industry": ""})
+    assert row["industry_unknown"] is True
+    assert row["possible_bank_insurance"] is True
+    row2 = row_to_dict({"symbol": "600519", "name": "贵州茅台", "industry": "白酒"})
+    assert row2["industry_unknown"] is False
+    assert row2["possible_bank_insurance"] is False
+    # 行业空但名称非银行/保险 → 只标 industry_unknown
+    row3 = row_to_dict({"symbol": "600519", "name": "贵州茅台", "industry": ""})
+    assert row3["industry_unknown"] is True
+    assert row3["possible_bank_insurance"] is False
+
+
 def test_div_total_by_record_date():
     # 阶段6拍板：分红按股权登记日截取——"入表前报告期、入表后登记日"的分红
     # 必须计入（旧报告期口径会漏）；登记日缺失回退报告期；不重复计算

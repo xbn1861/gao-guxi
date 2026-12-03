@@ -92,6 +92,9 @@ def row_to_dict(r: dict) -> dict:
         "symbol": _clean(r.get("symbol")),
         "name": _clean(r.get("name")),
         "industry": _clean(r.get("industry")),
+        "industry_unknown": (industry := (_clean(r.get("industry")) or "")) == "",
+        "possible_bank_insurance": industry == "" and any(
+            k in str(_clean(r.get("name")) or "") for k in ("银行", "保险", "货币金融服务")),
         "data_date": _clean(r.get("data_date")),
         "close": _clean(r.get("close")),
         "pb": _clean(r.get("pb")),
@@ -195,6 +198,7 @@ def main() -> None:
             logging.warning("硬门槛达标 %d 只超过截断上限 %d，按综合分取前 %d",
                             hard_gate_pass_count, cap, cap)
 
+        data_rows = [row_to_dict(r) for r in raw]
         data = {
             "status": "ok",
             "date": str(date.today()),
@@ -207,7 +211,8 @@ def main() -> None:
             "bonus_max": bonus_max(params),
             "hard_gate_pass_count": hard_gate_pass_count,
             "final_list_count": final_list_count,
-            "rows": [row_to_dict(r) for r in raw],
+            "industry_unknown_count": sum(1 for row in data_rows if row["industry_unknown"]),
+            "rows": data_rows,
         }
         logging.info("共 %d 行候选", len(data["rows"]))
     except Exception as e:  # 容错：不崩溃

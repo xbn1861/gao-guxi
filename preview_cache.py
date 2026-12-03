@@ -70,6 +70,7 @@ def inject_bank_sample(rows: list, params: dict) -> list:
     sample.update({
         "symbol": m.symbol, "name": m.name, "industry": m.industry,
         "score_total": sc["total"], "bonus_max_group": bmax_group,
+        "industry_unknown": False, "possible_bank_insurance": False,
     })
     rows.append(sample)
     return rows
@@ -100,6 +101,9 @@ def main() -> None:
     params = load_params(refresh=False)
     teny = fetch_10y_yield(params.get("display", {}).get("teny_fallback", 2.0))
 
+    preview_rows = [row_to_dict(r) for r in df.to_dict("records")]
+    if args.inject_bank_sample:
+        preview_rows = inject_bank_sample(preview_rows, params)
     data = {
         "status": "ok",
         "date": str(date.today()),
@@ -108,10 +112,9 @@ def main() -> None:
         "teny_yield": teny,
         "params_version": params.get("version"),
         "bonus_max": bonus_max(params),
-        "rows": [row_to_dict(r) for r in df.to_dict("records")],
+        "industry_unknown_count": sum(1 for row in preview_rows if row["industry_unknown"]),
+        "rows": preview_rows,
     }
-    if args.inject_bank_sample:
-        data["rows"] = inject_bank_sample(data["rows"], params)
 
     out = ROOT / "frontend" / "dist" / "data.json"
     out.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
