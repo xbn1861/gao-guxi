@@ -245,6 +245,25 @@ def _local_cont_map() -> dict:
     return out
 
 
+def shrink_coverage_stats(cand, web_cont: dict, prev_syms: set,
+                          local_cont: dict, cont_min: int = 10) -> dict:
+    """收缩覆盖率统计（只读不改行为）：候选/映射命中/昨日入表补充/兜底命中/覆盖率。
+
+    coverage = 映射命中数 ÷ 第一段候选数（复用 mapping_coverage_warn 阈值告警）。
+    """
+    first_syms = {str(s).zfill(6) for s in cand["symbol"]} if len(cand) else set()
+    map_syms = {str(k).zfill(6) for k in web_cont}
+    mapping_hits = len(first_syms & map_syms)
+    return {
+        "candidates": len(first_syms),
+        "mapping_hits": mapping_hits,
+        "prev_hits": len(first_syms & prev_syms),
+        "fallback_hits": len(first_syms & {s for s, y in local_cont.items()
+                                           if y >= cont_min}),
+        "coverage": round(mapping_hits / len(first_syms), 4) if first_syms else 0.0,
+    }
+
+
 def build_snapshot(trade_day: date = None, save: bool = True) -> pd.DataFrame:
     """收盘后主流程。返回每日一表 DataFrame（按分数降序）。
 
@@ -297,16 +316,18 @@ def build_snapshot(trade_day: date = None, save: bool = True) -> pd.DataFrame:
         if drift:
             log.warning("连续分红口径漂移 %d 只（本地 vs 盈慢网）: %s", len(drift), drift)
         # 映射覆盖率监控：第一段候选中被映射覆盖的比例，低于阈值告警（应触发抽样回捞）
+        stats = shrink_coverage_stats(cand, web_cont, prev_syms, local_cont,
+                                      int(vg.get("cont_div_min", 10)))
+        cov_warn = float(vg.get("mapping_coverage_warn", 0.95))
+        log.info("收缩覆盖率: 候选 %d | 映射命中 %d | 昨日入表补充 %d | 本地兜底命中 %d"
+                 " | 覆盖率 %.1f%%",
+                 stats["candidates"], stats["mapping_hits"], stats["prev_hits"],
+                 stats["fallback_hits"], stats["coverage"] * 100)
+        if stats["coverage"] < cov_warn:
+            log.warning("映射覆盖率 %.1f%% 低于阈值 %.0f%%（应跑"
+                        " scrape_cont_div_web.py --backfill 抽样回捞）",
+                        stats["coverage"] * 100, cov_warn * 100)
         before = len(cand)
-        if before:
-            first_syms = {str(s).zfill(6) for s in cand["symbol"]}
-            coverage = len(first_syms & {str(k).zfill(6) for k in web_cont}) / before
-            cov_warn = float(vg.get("mapping_coverage_warn", 0.95))
-            if coverage < cov_warn:
-                log.warning("映射覆盖率 %.1f%% 低于阈值 %.0f%%，映射外候选 %d 只"
-                            "（应跑 scrape_cont_div_web.py --backfill 抽样回捞）",
-                            coverage * 100, cov_warn * 100, before - len(
-                                first_syms & {str(k).zfill(6) for k in web_cont}))
         allowed = {str(k).zfill(6) for k in web_cont} | prev_syms
         cand = cand[cand["symbol"].astype(str).str.zfill(6).isin(allowed)]
         log.info("拉取范围收缩（连续分红映射∪昨日入表）: %d -> %d 只", before, len(cand))
@@ -319,6 +340,7 @@ def build_snapshot(trade_day: date = None, save: bool = True) -> pd.DataFrame:
         cand = cand[cand["symbol"].astype(str).str.zfill(6).isin(allowed)]
         log.info("盈慢网映射失效，本地连续分红≥%d年收缩: %d -> %d 只",
                  cont_min, before, len(cand))
+    log.info("最终逐股拉取 %d 只", len(cand))
     for _, r in cand.iterrows():
         try:
             m = build_metrics(r, now, params)

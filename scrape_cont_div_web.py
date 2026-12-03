@@ -76,19 +76,32 @@ def _local_cont_map() -> dict:
     return out
 
 
-def backfill(sample: int = 20) -> None:
+def _pick(all_missing: list, sample: int, ratio: float) -> list:
+    """抽样数量 = min(sample, ceil(候选 × ratio))；ratio≥1 即全量（受 sample 上限）。
+
+    ratio 默认 0.2（保守）：回捞只用于发现架构性漏选，不改变入表规则。
+    """
+    import math
+    n = min(sample, math.ceil(len(all_missing) * ratio)) if all_missing else 0
+    return all_missing[:n]
+
+
+def backfill(sample: int = 20, ratio: float = 0.2) -> None:
     """抽样回捞：映射外但本地缓存显示连续分红≥N年的股票逐股拉取，防架构性漏选。
 
     收缩逻辑以映射∪昨日入表为准，映射外候选会被永久漏选（行情波动跌出
     第一段/股息率单年跌破阈值）；本地分红数据显示 cont≥10 的映射外股票
     是漏选高危名单，定期抽样拉取补齐映射。1秒/只节流，失败即停不重试。
+    抽样数量 = min(sample, ceil(映射外候选 × ratio))，ratio 默认 0.2（保守）。
     """
     result = json.loads(OUT.read_text()) if OUT.exists() else {}
     cont_min = 10
     local = _local_cont_map()
-    missing = sorted(s for s, y in local.items() if y >= cont_min
-                     and s not in result)[:sample]
-    print(f"本地 cont≥{cont_min} 且映射外 {len(missing)} 只（抽样上限 {sample}）", flush=True)
+    all_missing = sorted(s for s, y in local.items() if y >= cont_min
+                         and s not in result)
+    missing = _pick(all_missing, sample, ratio)
+    print(f"本地 cont≥{cont_min} 且映射外 {len(all_missing)} 只"
+          f"（按比例 {ratio:.0%} 抽样 {len(missing)} 只，上限 {sample}）", flush=True)
     ok = 0
     for code in missing:
         try:
@@ -114,9 +127,11 @@ def main() -> None:
     ap.add_argument("--backfill", action="store_true",
                     help="抽样回捞映射外但本地 cont≥10 的股票")
     ap.add_argument("--sample", type=int, default=20, help="回捞抽样上限（默认20只）")
+    ap.add_argument("--ratio", type=float, default=0.2,
+                    help="回捞抽样比例（默认0.2保守值，映射外候选×比例）")
     args = ap.parse_args()
     if args.backfill:
-        backfill(sample=args.sample)
+        backfill(sample=args.sample, ratio=args.ratio)
         return
     result = {}
     if OUT.exists():
