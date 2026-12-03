@@ -433,6 +433,11 @@
   }
  },
  "position": {
+  "position_basis": "price_position",
+  "position_basis_note": "买点=价格历史分位(price_position)；PB五年分位(pb_percentile)保留为防价值陷阱辅助加分",
+  "position_low": 40.0,
+  "position_require_fundamentals": true,
+  "roe_min": 10.0,
   "batch": 40.0,
   "wait": 90.0
  },

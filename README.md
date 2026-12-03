@@ -83,6 +83,8 @@ frontend/public/data.json ──► git push ──► GitHub Actions 构建前�
 1. 拉取全市场快照（1 次调用），第一段预筛后用「盈慢网连续分红映射 ∪ 昨日入表名单」收缩逐股拉取范围（~80 只——映射外的股票注定过不了白马硬门槛，不白拉）；映射失效时用本地分红缓存「连续分红≥10年」兜底收缩，不回退全量。
 
 > **「80只」三口径**：`hard_gate_pass`（硬门槛达标数，入表打分池）· `truncate_cap`（分数截断上限 80，超过按综合分取前 N 并标 `truncated`，不足不凑数）· `final_list`（最终入表数，data.json 顶层 `hard_gate_pass_count`/`final_list_count` 字段）。**入表≠攒股池**：入表名单是硬门槛达标池，攒股池（`pool=攒股`）是其中更严的操作子集，高分股不在操作池属正常分层而非遗漏。
+>
+> **「位置」口径**：买点位置 = **价格历史分位**（`price_position`，`position.position_basis` 参数化）；PB 五年分位（`pb_percentile`）保留为防价值陷阱辅助加分。低分位不得单独视为安全边际：仅当基本面未恶化（ROE≥`roe_min` ∩ 分红未降 ∩ 覆盖达标，`position_require_fundamentals`）时 PB 低位加分才生效；位置数据缺失时降级为不参与分类，不报错、不当 0 分。
 2. 逐只候选增量更新：财务/分红/现金流/PB历史命中缓存零请求，日K 只补缺失日；10Y 国债收益率全程 1 次。
 3. 价值白马硬门槛过滤 → 五要素打分 → 三池分类，生成 `data.json` 自动提交推送。
 4. GitHub Actions 检测到 push，自动构建前端并部署 Pages。

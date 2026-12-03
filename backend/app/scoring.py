@@ -48,13 +48,42 @@ class Metrics:
     data_date: Optional[str] = None           # 五类缓存中最旧的刷新日期（数据截至）
 
 
+def _fundamentals_sound(m: Metrics, params: dict) -> bool:
+    """基本面未恶化：ROE 未低于阈值 ∩ 分红未降（有值时）∩ 覆盖未失守（有值时）。
+
+    ROE 缺失 → False（位置不参与分类，低分位不得单独视为安全边际）；
+    分红/覆盖缺失不否定（ROE 为主确认）。
+    """
+    roe_min = float(params.get("position", {}).get(
+        "roe_min", params.get("display", {}).get("roe_gold", 10.0)))
+    if m.roe_3y is None or m.roe_3y < roe_min:
+        return False
+    if m.div_yoy is not None and m.div_yoy < 0:
+        return False
+    cov_min = float(params.get("value_gate", {}).get("coverage_min", 1.0))
+    covs = [c for c in (m.coverage_ocf, m.coverage_fcf) if c is not None]
+    if covs and max(covs) < cov_min:
+        return False
+    return True
+
+
 def pb_percentile_bonus(m: Metrics, params: dict) -> int:
-    """PB 处于历史最低 low_pct（默认10%）→ 额外加分。"""
+    """PB 处于历史最低 low_pct（默认10%）→ 额外加分（条件化）。
+
+    低分位不得单独视为安全边际：position_require_fundamentals=true（默认）时，
+    仅当基本面未恶化（ROE未降∩分红未降∩覆盖达标）才加分；
+    位置数据缺失（pb_percentile=None）→ 降级为不参与，不加不报错。
+    """
     rule = params.get("pb_percentile", {})
     v = m.pb_percentile
     if v is None:
         return 0
-    return rule.get("points", 0) if v <= rule.get("low_pct", 0.10) else 0
+    if v > rule.get("low_pct", 0.10):
+        return 0
+    if params.get("position", {}).get("position_require_fundamentals", True) \
+            and not _fundamentals_sound(m, params):
+        return 0
+    return rule.get("points", 0)
 
 
 def total_score(m: Metrics, params: dict) -> dict:
