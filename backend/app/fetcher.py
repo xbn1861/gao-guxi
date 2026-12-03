@@ -150,6 +150,10 @@ def _hist_baostock(symbol: str, start: str, end: str, adjust: str) -> pd.DataFra
 
 def fetch_hist(symbol: str, start: str, end: str, adjust: str = "qfq") -> pd.DataFrame:
     """个股日K历史（前复权，东财→baostock），用于位置% 计算。start/end: '20251201'。"""
+    import os
+    if os.environ.get("GAO_GUXI_KLINE_OFFLINE") == "1":
+        # 盘前无新bar或东财限流时用：跳过逐只重试，直接走缓存兜底
+        raise RuntimeError(f"kline 离线开关生效，跳过拉取: {symbol}")
     df, _ = _try_sources([("东财", lambda s: _hist_east(s, start, end, adjust)),
                           ("baostock", lambda s: _hist_baostock(s, start, end, adjust))],
                          symbol, kind="kline")

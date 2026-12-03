@@ -13,9 +13,14 @@ import argparse
 import json
 import logging
 import math
+import socket
 import sys
 from datetime import date, datetime
 from pathlib import Path
+
+# 全局 socket 超时：baostock/东财等连接挂起时最多等 2 分钟自动断开，
+# 走缓存兜底（曾经实测 baostock 挂起无超时导致整个 build 干等不停）
+socket.setdefaulttimeout(120)
 
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / "frontend" / "public" / "data.json"

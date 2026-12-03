@@ -9,6 +9,10 @@ cd "$(dirname "$0")"
 PY=backend/.venv/bin/python
 # 环境清洗：PYTHONPATH 可能指向其他 venv（Hermes 3.14），会串包导致 import 错乱
 unset PYTHONPATH
+# 代理豁免：clash 系统级代理（127.0.0.1:7897）会被 requests 自动读取（urllib getproxies），
+# 境内源直连更快更稳；no_proxy=* 强制绕过（仅 unset 环境变量挡不住系统代理）
+unset http_proxy https_proxy all_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY
+export no_proxy="*" NO_PROXY="*"
 LOG() { echo "[$(date '+%H:%M:%S')] $*"; }
 
 # 0. 拉最新代码
