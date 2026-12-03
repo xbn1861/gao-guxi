@@ -58,12 +58,12 @@ def test_full_pass_stock():
     pool, _ = classify(m, gates, PARAMS)
     assert all(gates.values())
     assert pool == POOL_ZANGU
-    # 股息12+分红增长6+ROE6+PB6+央企2+行业3+买点2+盈利成长5 = 42 + PB历史低位5 = 47
-    # 阶段4银保豁免清单同步：工商银行为银行，覆盖稳定性豁免不计分（53→47），
-    # 满分口径靠分组排名对齐（rank_groups）；净现比/FCF/连续分红为银行豁免或缺失
-    assert score["total"] == 47
+    # 股息12+分红增长6+覆盖稳定性6+ROE6+PB6+央企2+行业3+买点2+盈利成长5 = 48
+    # + PB历史低位5 = 53（阶段4收尾裁决：覆盖稳定性同口径计分，恢复阶段3口径；
+    # 净现比/FCF/连续分红为银行豁免或缺失不计分，不占 bonus_max 的修正列阶段6）
+    assert score["total"] == 53
     assert score["detail"]["PB历史低位"] == 5
-    assert "分红覆盖稳定性" not in score["detail"]
+    assert score["detail"]["分红覆盖稳定性"] == 6
 
 
 def test_div_no_growth_zero_and_deduct():

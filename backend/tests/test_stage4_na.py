@@ -1,5 +1,8 @@
 # -*- coding: utf-8 -*-
-"""阶段4 na 显式标记回归测试：银保豁免不适用≠0分、豁免清单同步。
+"""阶段4 na 显式标记回归测试：银保不适用≠0分、豁免口径。
+
+阶段4收尾裁决：覆盖稳定性对银保**同口径计分**（能算出的项不豁免）；
+净现比/FCF 豁免保留（字段确实算不出时 na 标记）。
 
 跑法（backend 目录）：./.venv/bin/python -m pytest tests/ -q
 """
@@ -21,29 +24,34 @@ def _m(**kw):
     return Metrics(**base)
 
 
-def test_bank_exempt_from_coverage_stability():
-    # 银保豁免覆盖稳定性（豁免清单同步）：即使覆盖达标也不计分
+def test_bank_coverage_stability_scored():
+    # 银保覆盖达标 → 与全行业同口径正常得6分（能算出的项不豁免）
     m = _m(industry="银行", is_bank=True)
+    assert coverage_stability_bonus(m, PARAMS) == 6
+
+
+def test_bank_coverage_stability_zero_when_below():
+    # 银保覆盖不达标 → 0分，与非银同口径
+    m = _m(industry="银行", is_bank=True, coverage_ocf=0.5, coverage_fcf=0.4)
     assert coverage_stability_bonus(m, PARAMS) == 0
 
 
 def test_non_bank_coverage_stability_scored():
-    # 非银覆盖达标 → 正常计分（不多豁免）
+    # 非银覆盖达标 → 正常计分（行为不变）
     assert coverage_stability_bonus(_m(), PARAMS) == 6
 
 
-def test_bank_total_has_no_coverage_stability():
-    # 银保总分中不含覆盖稳定性项（豁免后口径一致，靠分组排名对齐）
+def test_bank_total_has_coverage_stability():
+    # 银保总分中含覆盖稳定性项（同口径计分）
     m = _m(industry="银行", is_bank=True, cont_div_years=12,
            sustainable_yield=5.0, yield_basis="median_3y")
     out = total_score(m, PARAMS)
-    assert "分红覆盖稳定性" not in out["detail"]
+    assert out["detail"]["分红覆盖稳定性"] == 6
 
 
 def test_na_basis_field_exists():
-    # na 机制：Metrics 行级 basis 字段可承载 na_bank_insurance
+    # na 机制：净现比/FCF 确实算不出时行级 basis = na_bank_insurance
     m = _m(industry="银行", is_bank=True, np_ocf_basis="na_bank_insurance",
-           fcf_cover_basis="na_bank_insurance", coverage_basis="na_bank_insurance")
+           fcf_cover_basis="na_bank_insurance")
     assert m.np_ocf_basis == "na_bank_insurance"
     assert m.fcf_cover_basis == "na_bank_insurance"
-    assert m.coverage_basis == "na_bank_insurance"

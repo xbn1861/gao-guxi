@@ -186,7 +186,6 @@ def build_metrics(r: pd.Series, now: pd.Timestamp, params: dict) -> scoring.Metr
         coverage_fcf=coverage_fcf,
         np_ocf_basis=na_basis,
         fcf_cover_basis=na_basis,
-        coverage_basis=na_basis,
         div_growth_cagr=div_growth_cagr,
         div_growth_basis=div_growth_basis,
         np_growth_cagr=np_growth_cagr,
