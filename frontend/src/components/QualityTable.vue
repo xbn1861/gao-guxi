@@ -41,6 +41,7 @@ const view = computed(() => {
 })
 
 const nearMiss = computed(() => props.quality?.near_miss || [])
+const pendingDiv = computed(() => props.quality?.pending_div || [])
 const candidates = computed(() => props.quality?.candidates ?? 0)
 
 function pct(v) {
@@ -129,6 +130,20 @@ function pct(v) {
           <span class="font-medium">{{ r.name }}</span>
           <span class="text-terminal-gray">{{ r.symbol }}</span>
           <span class="rounded border border-terminal-red px-1 text-[10px] text-terminal-red"
+                v-for="f in (r.fails || [])" :key="f">{{ f }}</span>
+          <span class="ml-auto text-terminal-gray">质量分 <span class="tabular-nums">{{ r.score }}</span></span>
+        </div>
+      </div>
+    </div>
+    <!-- 待补分红数据观察名单：分红缺失放行，不进正式池 -->
+    <div v-if="pendingDiv.length" class="mt-4">
+      <div class="mb-2 text-xs font-medium text-terminal-gray">待补分红数据观察名单（分红缺失，补数据后自动重筛）</div>
+      <div class="card p-3">
+        <div v-for="r in pendingDiv" :key="r.symbol"
+             class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-terminal-line py-1.5 text-xs last:border-0">
+          <span class="font-medium">{{ r.name }}</span>
+          <span class="text-terminal-gray">{{ r.symbol }}</span>
+          <span class="rounded border border-terminal-line px-1 text-[10px] opacity-70"
                 v-for="f in (r.fails || [])" :key="f">{{ f }}</span>
           <span class="ml-auto text-terminal-gray">质量分 <span class="tabular-nums">{{ r.score }}</span></span>
         </div>

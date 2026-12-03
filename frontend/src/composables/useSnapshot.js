@@ -32,7 +32,7 @@ export function useSnapshot() {
     bonusMax: 105,
     paramsVersion: null,
     growth: { passed: [], near_miss: [], candidates: 0 },  // 成长池（双策略并行）
-    quality: { passed: [], near_miss: [], candidates: 0 }, // 质量白马池（三池并行）
+    quality: { passed: [], near_miss: [], pending_div: [], candidates: 0 }, // 质量白马池（三池并行）
     loading: false,
     error: null,
   })
@@ -52,7 +52,7 @@ export function useSnapshot() {
       state.growth = data.growth && typeof data.growth === 'object'
         ? data.growth : { passed: [], near_miss: [], candidates: 0 }
       state.quality = data.quality && typeof data.quality === 'object'
-        ? data.quality : { passed: [], near_miss: [], candidates: 0 }
+        ? data.quality : { passed: [], near_miss: [], pending_div: [], candidates: 0 }
       if (data.status === 'error') {
         state.error = data.error || '今日数据拉取失败'
       }

@@ -245,10 +245,10 @@ def build_quality_pool(spot: pd.DataFrame, params: dict) -> dict:
     """主入口：海选 → 逐股指标 → 硬门槛 → 打分排名。返回 {passed, near_miss, candidates}。"""
     qcfg = params.get("quality", {})
     if not qcfg.get("enabled", False):
-        return {"passed": [], "near_miss": [], "candidates": 0}
+        return {"passed": [], "near_miss": [], "pending_div": [], "candidates": 0}
     cand = quality_candidates(spot, params)
     log.info("质量白马池海选 %d 只", len(cand))
-    passed, near_miss = [], []
+    passed, near_miss, pending_div = [], [], []
     for _, r in cand.iterrows():
         symbol = str(r["symbol"]).zfill(6)
         try:
@@ -268,15 +268,21 @@ def build_quality_pool(spot: pd.DataFrame, params: dict) -> dict:
             **g, **sc, "fails": fails, "gate_pass": ok,
         }
         if ok:
-            passed.append(row)
+            # 12-03 拍板：分红缺失放行的股票不进正式池，单独待补分红观察名单
+            if any("放行" in f for f in fails):
+                pending_div.append(row)
+            else:
+                passed.append(row)
         else:
             row["fail_cnt"] = len([f for f in fails if "放行" not in f])
             near_miss.append(row)
     passed.sort(key=lambda x: x["score"], reverse=True)
     for i, row in enumerate(passed, 1):
         row["quality_rank"] = i
+    pending_div.sort(key=lambda x: x["score"], reverse=True)
     near_miss.sort(key=lambda x: (-x["score"], x.get("fail_cnt", 9)))
-    return {"passed": passed, "near_miss": near_miss[:10], "candidates": len(cand)}
+    return {"passed": passed, "near_miss": near_miss[:10],
+            "pending_div": pending_div, "candidates": len(cand)}
 
 
 def _f(v):

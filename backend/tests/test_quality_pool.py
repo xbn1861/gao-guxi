@@ -53,11 +53,27 @@ def test_quality_ocf_low_excluded():
     assert not ok and "净现比<0.8" in fails
 
 
-def test_quality_div_missing_passes_with_flag():
-    # 12-03 拍板：分红数据缺失 → 放行+标记（不误杀，缓存扩展后自动补筛）
-    ok, fails = quality_gate_pass(_g(div_data_missing=True, cont_div_years=0,
-                                     payout_median=None, div_yield_avg=None), QCFG)
+def test_quality_div_missing_goes_to_pending(monkeypatch):
+    # 12-03 拍板：分红数据缺失 → gate 放行但不进正式池，路由到待补分红观察名单
+    g = _g(div_data_missing=True, cont_div_years=0, payout_median=None, div_yield_avg=None)
+    ok, fails = quality_gate_pass(g, QCFG)
     assert ok and "分红数据缺失(放行)" in fails
+    import pandas as pd
+    from app.quality import build_quality_pool
+    fin = pd.DataFrame([
+        {"报告期": f"{y}-12-31", "净利润": 1.0e9 + i * 1e8, "净利润同比增长率": 10.0,
+         "扣非净利润": 0.9e9 + i * 1e8, "营业总收入": 3.0e9 + i * 3e8, "净资产收益率": 18.0,
+         "基本每股收益": 1.0, "每股经营现金流": 1.2, "营业总收入同比增长率": 8.0}
+        for i, y in enumerate(("2023", "2024", "2025"))])
+    monkeypatch.setattr("app.quality._load_cache",
+                        lambda kind, symbol: fin if kind == "financial" else None)
+    spot = pd.DataFrame([
+        {"symbol": "600000", "name": "测试白马", "pe": 15.0, "pb": 1.5,
+         "amount": 10000000, "turnover": 1.0, "industry": "银行", "close": 10.0}])
+    params = {"quality": {**QCFG, "enabled": True}, "vetoes": {"industry_blacklist": []}}
+    res = build_quality_pool(spot, params)
+    assert not res["passed"] and len(res["pending_div"]) == 1  # 不进正式池
+    assert res["pending_div"][0]["fails"] == ["分红数据缺失(放行)"]
 
 
 def test_quality_score_denominator_skips_missing():
