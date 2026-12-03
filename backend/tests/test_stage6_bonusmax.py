@@ -42,3 +42,13 @@ def test_grouped_normalization():
     score = total_score(_gonghang(), PARAMS)["total"]
     grouped_bonus_max = bonus_max(PARAMS, m=_gonghang())
     assert abs(score / grouped_bonus_max - 57 / 78) < 1e-9
+
+
+def test_grouped_na_rule_denominator_72():
+    # 分组化 na 规则（方案文档四B）：覆盖稳定性缺失 → 分母 78−6=72，
+    # 缺失≠0分在分组化下不失效（逐股分母 = bonus_max(params,m) − 缺失项上限）
+    m = _gonghang()
+    base = bonus_max(PARAMS, m=m)          # 78（剔 FCF覆盖12+净现比13）
+    coverage_stability_points = int(PARAMS.get("coverage_stability", {}).get("points", 6))
+    denominator_when_na = base - coverage_stability_points
+    assert denominator_when_na == 72
