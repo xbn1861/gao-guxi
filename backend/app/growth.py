@@ -145,12 +145,20 @@ def growth_metrics(r, fin_df, div_df, gcfg) -> dict:
 def growth_gate_pass(g: dict, gcfg: dict) -> tuple:
     """硬门槛判定 → (是否通过, 未通过原因列表)。缺失≠误杀：股息/扣非数据缺失放行+标记。"""
     fails = []
-    # 1. 股息门槛：近3年每年股息率均≥3%；数据缺失=无法验证高股息（定义性门槛）→ 出局
+    # 1. 股息门槛（12-03 拍板方案1b）：近3年至少 div_min_years 年股息率≥3%；
+    #    数据缺失=无法验证高股息（定义性门槛）→ 出局
     if g["div_data_missing"]:
         fails.append("股息数据缺失")
-    elif len(g["div_yields_3y"]) < 3 or any(
-            v < g.get("div_yield_min", 3.0) for v in g["div_yields_3y"]):
-        fails.append("股息率某年<3%")
+    else:
+        mode = g.get("div_gate_mode", "at_least_n")
+        min_y = g.get("div_yield_min", 3.0)
+        n_years = g.get("div_min_years", 2)
+        if mode == "each":
+            ok_div = all(v >= min_y for v in g["div_yields_3y"])
+        else:  # at_least_n：至少 N 年达标（防一次性高分红）
+            ok_div = sum(1 for v in g["div_yields_3y"] if v >= min_y) >= n_years
+        if not ok_div:
+            fails.append("股息率≥%s%%不足%d年" % (min_y, n_years))
     # 2. 成长门槛
     if g["np_cagr_3y"] is None or g["np_cagr_3y"] < g.get("np_cagr_min", 10.0):
         fails.append("净利CAGR<10%")

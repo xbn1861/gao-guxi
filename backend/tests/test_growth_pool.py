@@ -63,9 +63,15 @@ def test_low_base_excluded():
 
 
 def test_div_yield_one_year_below_excluded():
-    # 防一次性高分红：某年股息率<3% → 出局
-    ok, fails = growth_gate_pass(_g(div_yields_3y=[3.5, 2.8, 3.6]), GCFG)
-    assert not ok and "股息率某年<3%" in fails
+    # 方案1b（12-03 拍板）：至少2年≥3%才通过；仅1年达标 → 出局（防一次性高分红）
+    ok, fails = growth_gate_pass(_g(div_yields_3y=[3.5, 2.8, 2.6]), GCFG)
+    assert not ok and "股息率≥3.0%不足2年" in fails
+
+
+def test_div_yield_at_least_two_years_passes():
+    # 方案1b：近3年至少2年≥3%（最新一年2.67%可放行）→ 通过
+    ok, fails = growth_gate_pass(_g(div_yields_3y=[4.24, 4.09, 2.67]), GCFG)
+    assert ok, fails
 
 
 def test_div_data_missing_excluded():

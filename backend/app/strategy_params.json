@@ -482,6 +482,8 @@
     "pb_max": 2.5,
     "amount_min": 5000000.0,
     "div_yield_min": 3.0,
+    "div_gate_mode": "at_least_n",
+    "div_min_years": 2,
     "np_cagr_min": 10.0,
     "np_yoy_positive": true,
     "latest_q_yoy_positive": true,
