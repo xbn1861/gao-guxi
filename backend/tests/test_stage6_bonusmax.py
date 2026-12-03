@@ -92,6 +92,24 @@ def test_inject_bank_sample_78():
     assert rows[-1]["bonus_max_group"] == 78  # 银保：FCF覆盖12+净现比13均剔除
 
 
+def test_bank_denominator_per_stock_two_scenarios():
+    # 逐股分母裁决（"确实算不出才剔除"）：两场景并存、逐股决定，不写死 78
+    # 场景1 真实银行：fcf_cover=None（缓存实测，如平安银行）、净现比可得 → 剔12 → 分母91
+    m_real = Metrics(symbol="000001", name="平安银行", industry="银行", is_bank=True,
+                     close=5.0, pb=0.6, dividend_yield=6.5, cont_div_years=12,
+                     sustainable_yield=5.0, yield_basis="median_3y",
+                     coverage_ocf=1.2, coverage_fcf=None, roe_3y=11.5, div_yoy=8,
+                     payout_ratio=30, np_yoy=2)
+    assert bonus_max(PARAMS, m=m_real) == 91
+    # 场景2 构造样本：fcf_cover=0.8 可得 → 剔12+净现比13 → 分母78
+    m_cons = Metrics(symbol="601398", name="工商银行", industry="银行", is_bank=True,
+                     close=5.0, pb=0.6, dividend_yield=6.5, cont_div_years=12,
+                     sustainable_yield=5.0, yield_basis="median_3y",
+                     coverage_ocf=1.2, coverage_fcf=0.8, roe_3y=11.5, div_yoy=8,
+                     payout_ratio=30, np_yoy=2)
+    assert bonus_max(PARAMS, m=m_cons) == 78
+
+
 def test_div_total_by_record_date():
     # 阶段6拍板：分红按股权登记日截取——"入表前报告期、入表后登记日"的分红
     # 必须计入（旧报告期口径会漏）；登记日缺失回退报告期；不重复计算

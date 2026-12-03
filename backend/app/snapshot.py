@@ -394,7 +394,7 @@ def build_snapshot(trade_day: date = None, save: bool = True) -> pd.DataFrame:
         pool, pool_reason = classifier.classify(m, gates, params)
         advice = classifier.position_advice(pool, m.price_position, params)
         spread = round(m.dividend_yield - teny, 2) if m.dividend_yield is not None else None
-        # 阶段6拍板：bonus_max 分组化——银保组按实际可达 bonus_max（78），组内归一化分母
+        # 阶段6拍板：bonus_max 分组化——逐股实际可达 bonus_max（fcf_cover 缺失 91 / 可得 78），组内归一化分母
         if params.get("bonus_max_grouped"):
             bonus_max_group = bonus_max(params, m=m)
         else:
