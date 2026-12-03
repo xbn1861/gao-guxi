@@ -87,6 +87,8 @@ def row_to_dict(r: dict) -> dict:
         "spread": _clean(r.get("spread")),
         "sustainable_yield": _clean(r.get("sustainable_yield")),
         "yield_basis": _clean(r.get("yield_basis")),
+        "coverage_ocf": _clean(r.get("coverage_ocf")),
+        "coverage_fcf": _clean(r.get("coverage_fcf")),
         "div_anomaly": bool(_clean(r.get("div_anomaly"), False)),
         "ocf_to_np": _clean(r.get("ocf_to_np")),
         "price_position": _clean(r.get("price_position")),

@@ -101,3 +101,39 @@ def test_single_source_still_gated_by_min_threshold():
     m.cont_div_years = cont
     assert single is True
     assert _value_gate_pass(m, VG)
+
+
+VG_COV = dict(VG, coverage_min=1.0)
+
+
+def _base_metrics(**kw):
+    return Metrics(symbol="000000", name="测试", industry="", close=10.0,
+                   dividend_yield=4.5, sustainable_yield=4.2, yield_basis="median_3y",
+                   cont_div_years=12, **kw)
+
+
+def test_coverage_gate_pass():
+    # OCF 覆盖 ≥1.0 → 通过
+    m = _base_metrics(coverage_ocf=1.2, coverage_fcf=0.8)
+    assert _value_gate_pass(m, VG_COV)
+    # FCF 覆盖 ≥1.0 → 通过（或关系）
+    m2 = _base_metrics(coverage_ocf=0.5, coverage_fcf=1.1)
+    assert _value_gate_pass(m2, VG_COV)
+
+
+def test_coverage_gate_rejects():
+    # 双覆盖均 <1.0 → 拒绝
+    m = _base_metrics(coverage_ocf=0.5, coverage_fcf=0.3)
+    assert not _value_gate_pass(m, VG_COV)
+
+
+def test_coverage_gate_insufficient_data_passes():
+    # 覆盖数据缺失 → 放行交打分层（缺失≠0分）
+    m = _base_metrics(coverage_ocf=None, coverage_fcf=None)
+    assert _value_gate_pass(m, VG_COV)
+
+
+def test_coverage_gate_bank_exempt():
+    # 银行豁免覆盖约束：覆盖不达标仍通过（阶段4专用门禁接管）
+    m = _base_metrics(coverage_ocf=0.5, coverage_fcf=0.3, is_bank=True)
+    assert _value_gate_pass(m, VG_COV)

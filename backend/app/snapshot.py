@@ -125,6 +125,14 @@ def build_metrics(r: pd.Series, now: pd.Timestamp, params: dict) -> scoring.Metr
             sustainable_yield = round(per_share_val * shares / total_mv * 100, 2)
             yield_basis = f"{sus_mode}_3y"
 
+    # 覆盖约束数据：近3年 OCF/FCF/分红支出 中位数 → 覆盖倍数
+    coverage_ocf, coverage_fcf, _div_med = cleaner.coverage_metrics_3y(cash_df)
+    if _div_med:
+        coverage_ocf = round(coverage_ocf / _div_med, 2) if coverage_ocf is not None else None
+        coverage_fcf = round(coverage_fcf / _div_med, 2) if coverage_fcf is not None else None
+    else:
+        coverage_ocf = coverage_fcf = None
+
     industry = str(r.get("industry", ""))
     return scoring.Metrics(
         symbol=symbol, name=str(r["name"]), industry=industry, close=price,
@@ -149,6 +157,8 @@ def build_metrics(r: pd.Series, now: pd.Timestamp, params: dict) -> scoring.Metr
         cont_div_first_fy=div.get("first_fy"),
         sustainable_yield=sustainable_yield,
         yield_basis=yield_basis,
+        coverage_ocf=coverage_ocf,
+        coverage_fcf=coverage_fcf,
         data_date=cache.data_date(["dividend", "financial", "cashflow",
                                    "pb_hist", "kline"], symbol),
     )
@@ -172,12 +182,13 @@ def _merged_cont_years(m, web_cont: dict | None, merge: str = "min") -> tuple:
 
 
 def _value_gate_pass(m, vg: dict, web_cont: dict | None = None) -> bool:
-    """价值白马硬门槛（量化画像）：连续分红≥N年 / 可持续股息率≥X / 分红率 30~70。
+    """价值白马硬门槛（量化画像）：连续分红≥N年 / 可持续股息率≥X / 覆盖约束。
 
     连续分红年数已在 build_snapshot 经 _merged_cont_years 合并（双源取 min）。
     股息率门槛用可持续股息率（近3年分红中位数或最低/当前总市值，口径见
     yield_basis）；可持续口径不可得时回退原单年口径。
-    分红率数据不足以评估时放行，交打分层。
+    分红率 30~70 已降为评分项；硬门槛为覆盖约束（OCF 或 FCF / 分红中位数≥1.0，
+    银保豁免）。覆盖数据不足时放行交打分层。
     """
     cont_min = int(vg.get("cont_div_min", 10))
     cont = m.cont_div_years
@@ -191,9 +202,17 @@ def _value_gate_pass(m, vg: dict, web_cont: dict | None = None) -> bool:
         y_min = float(vg.get("yield_min", 4.0))
     if y is None or y < y_min:
         return False
-    lo, hi = float(vg.get("payout_min", 30)), float(vg.get("payout_max", 70))
-    if m.payout_ratio is not None and not (lo <= m.payout_ratio <= hi):
-        return False
+    # 分红率 30~70 已降为评分项（bonus.payout_ratio）；硬门槛改覆盖约束：
+    # 近3年 OCF/分红中位数≥1.0 或 FCF/分红中位数≥1.0（银行/保险豁免，阶段4专用门禁）
+    if not m.is_bank:
+        cov_min = float(vg.get("coverage_min", 1.0))
+        cov_ok = None
+        if m.coverage_ocf is not None or m.coverage_fcf is not None:
+            cov_ok = ((m.coverage_ocf is not None and m.coverage_ocf >= cov_min)
+                      or (m.coverage_fcf is not None and m.coverage_fcf >= cov_min))
+        if cov_ok is False:
+            return False
+        # cov_ok None = 覆盖数据不足 → 放行交打分层（宁缺勿错杀）
     return True
 
 
@@ -326,6 +345,8 @@ def build_snapshot(trade_day: date = None, save: bool = True) -> pd.DataFrame:
             "sustainable_yield": m.sustainable_yield,
             "yield_basis": m.yield_basis or (
                 "single_year_fallback" if m.dividend_yield is not None else None),
+            "coverage_ocf": m.coverage_ocf,
+            "coverage_fcf": m.coverage_fcf,
             "ocf_to_np": m.ocf_to_np,
             "price_position": m.price_position, "roe_3y": m.roe_3y,
             "data_date": m.data_date,

@@ -287,6 +287,38 @@ def financial_ratios(fin_df: Optional[pd.DataFrame]) -> dict:
         return out
 
 
+def coverage_metrics_3y(cash_df: Optional[pd.DataFrame]) -> tuple:
+    """近3个报告期的 OCF/FCF/分红支出 中位数（元），供价值白马覆盖约束。
+
+    - OCF 中位数：经营活动现金流净额（近3行中位）；
+    - FCF 中位数：经营现金流净额 − 资本开支（均有值的行）；
+    - 分红支出中位数：DIV_PAY > 0 的行。
+    缺失返回 None（数据不足交打分层，宁缺勿错杀）。
+    """
+    if cash_df is None or cash_df.empty:
+        return None, None, None
+    try:
+        df = cash_df.copy()
+        if "REPORT_DATE" in df.columns:
+            df = df.sort_values("REPORT_DATE")
+        df = df.tail(3)
+        ocf = pd.to_numeric(df.get("NETCASH_OPERATE"), errors="coerce").dropna()
+        capex = pd.to_numeric(df.get("CONSTRUCT_LONG_ASSET"), errors="coerce")
+        div = pd.to_numeric(df.get("DIV_PAY"), errors="coerce")
+        div = div[div > 0].dropna()
+        ocf_med = round(float(ocf.median()), 2) if len(ocf) else None
+        div_med = round(float(div.median()), 2) if len(div) else None
+        if ocf_med is None:
+            return None, None, div_med
+        # FCF = OCF − capex（均有值的行）
+        both = pd.DataFrame({"ocf": pd.to_numeric(df.get("NETCASH_OPERATE"), errors="coerce"),
+                             "capex": capex}).dropna()
+        fcf_med = round(float((both["ocf"] - both["capex"]).median()), 2) if len(both) else None
+        return ocf_med, fcf_med, div_med
+    except Exception:
+        return None, None, None
+
+
 def cashflow_metrics(cash_df: Optional[pd.DataFrame]) -> Tuple[Optional[float], Optional[float], Optional[float]]:
     """净现比、FCF 覆盖倍数与分红率（最新可得报告期口径）。
 
