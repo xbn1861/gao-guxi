@@ -90,6 +90,10 @@ frontend/public/data.json ──► git push ──► GitHub Actions 构建前�
 >
 > **分组排名框架**：行业可得时按 `rank_group_map`（银行/保险/其他）分组归一化排名，行级 `rank_in_group`/`rank_basis`；行业缺失（unknown）回退全体排名并标 `rank_basis=overall_fallback`。当前 live 行业字段全空（映射被限流），分组**未生效**，框架仅构造样本+单测验证。
 >
+> **行业分布现状（阶段6诚实标注）**：live 入表池行业补全率 **0/37 全空**（批跑时行业映射被限流），行业分布统计无法产出，**挂账到行业映射恢复后重跑 `audit_industry.py`**，不编造。
+>
+> **Top20% 稳定性（定性）**：当前 final_list 37 只，Top20% 约 7 只——**样本量小，统计效力弱**。阶段3敏感性报告（60只构造样本）显示 8 组 ±10% 扰动中 7 组 Top20% 重叠率 ≥0.8，高敏感 1 条（覆盖约束 -10%，重叠率 0.60）列待裁决未调参。仅为方向性观察。
+>
 > **成长指标多年化**：分红成长 = 近3年每股股利 CAGR（`growth_years=3`），净利成长 = 近3年 CAGR+波动率；净现比/FCF覆盖改近3年中位数口径（单年值保留展示）。**扣非口径**：阶段0曾误判"扣非不可得"，经缓存勘察确认 financial 缓存含扣非列——近3年扣非齐全即用扣非（`np_growth_basis=deduct_non_recurring`）；任一年扣非缺失整段回退净利润（`net_profit_fallback`，注明**未用扣非，受非经常性损益影响**，禁止混口径插补）；不足3年降级单年（`single_year_fallback`）。三种 basis 互斥，行级可见。
 >
 > **参数敏感性**：`sensitivity_test.py`（构造样本离线）对关键阈值 ±10% 扰动，输出 Top20% 重叠率/Spearman/入表数变化；重叠率低于 `sensitivity_warn=0.7` 的参数标"高敏感"列待裁决清单，**不作为调参依据**（当前样本量统计效力弱）。
@@ -162,6 +166,12 @@ backend/.venv/bin/python scrape_cont_div_web.py
 
 # 4) 入表复盘（回测闭环，每月一次）
 backend/.venv/bin/python review_history.py
+
+# 月度复盘 cron 挂载（阶段6交付，本机操作由人执行）：
+#   系统 crontab 或 launchd，每月 1 日 08:30（收盘数据当日已更新，避开整点）：
+#   30 8 1 * * cd /Users/xubingnan/Desktop/gao-guxi && /usr/bin/python3 review_history.py >> docs/复盘日志.log 2>&1
+#   失败告警：对齐现有停更告警机制——非 0 退出码时 Hermes cron 侧可见；
+#   幂等：同日重跑覆盖 docs/回测样本表.csv 且结果一致；无快照返回 1、无攒股池记录返回 0，均不写缓存。
 
 # 5) 回归测试（118 例：脏值清洗/行序/陈旧门禁/打分豁免/限流规避/阶段1~5口径）
 backend/.venv/bin/python -m pytest tests/ -q
