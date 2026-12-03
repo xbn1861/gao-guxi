@@ -61,7 +61,9 @@
 
 > **demo/preview 银保样本分母**：demo 工行/江苏银行分母 **91** 反映**真实 fcf_cover 缺失场景**（真实银行缓存实测 fcf_cover=None，银行现金流量表无资本开支科目，FCF 覆盖确实算不出→豁免12，净现比可得仍计入）；构造样本分母 **78** 反映 fcf_cover 可得场景（FCF覆盖12＋净现比13均剔除）。preview 78 分支由 `preview_cache.py --inject-bank-sample` 开关验证（注入行 bonus_max_group=78）。
 
-> **行业映射恢复前银行股处理（缺失一律剔除分母）**：`is_bank` 按行业名判定，live 行业字段空 → 真银行曾按非银保处理（FCF=None 占分母给 0 分、静默压 12 分）。**阶段6拍板修正：FCF/净现比=None 不论 is_bank 一律从 bonus_max 剔除**（`_exempted` 缺失即豁免）；行级标记：is_bank=True → `na_bank_insurance`（语义豁免），非银保缺失 → `na_field_missing`（数据缺失）；data.json 顶层 `industry_unknown_count` 计数，行级 `industry_unknown`/`possible_bank_insurance` 仅提示。**实测：preview 57 行分母全部 91（live 缓存 FCF 均缺失），11 只银行股不再被压 12 分**；行业映射恢复后标记自动消失。
+> **行业映射恢复前银行股处理（缺失一律剔除分母）**：`is_bank` 按行业名判定，live 行业字段空 → 真银行曾按非银保处理（FCF=None 占分母给 0 分、静默压 12 分）。**阶段6拍板修正：FCF/净现比=None 不论 is_bank 一律从 bonus_max 剔除**（`_exempted` 缺失即豁免）；行级标记：is_bank=True → `na_bank_insurance`（语义豁免），非银保缺失 → `na_field_missing`（数据缺失）；data.json 顶层 `industry_unknown_count` 计数，行级 `industry_unknown`/`possible_bank_insurance` 仅提示。
+
+> **FCF 可得性（live 系统性缺失，待裁决）**：实测 live 缓存 **FCF 全缺失（57/57）**、净现比全可得——根因：东财主源现金流缓存中该科目字段名为 `ASSIGN_DIVIDEND_PORFIT`（"分配股利、利润或偿付利息支付的现金"），cleaner 按 tushare 口径找 `DIV_PAY` → 映射缺失，FCF/分红率全 None（数据本身在缓存中，如 600036 最新值 6.2 亿）。**live 当前不存在 103 分母，全部 91**；"FCF 可得者 103 分母"的验证待 FCF 可得性解决后再做。demo 分母分布（91/78 混合）**不代表 live 实际分布（live 当前全 91）**。方案待裁决（不擅自改）：A. cleaner 映射兜底（DIV_PAY 缺失回退 ASSIGN_DIVIDEND_PORFIT，改动最小）；B. 改用 tushare 主源拉 div_payref；C. 现金流覆盖 12 分降权；D. 保留但标注"live 不可用"。
 
 额外加分：PB 处于近 5 年最低 10% 分位 +5（需 ROE≥10 ∩ 分红未降 ∩ 覆盖达标，`pb_bonus_blocked_reason` 标记阻断原因）；买点位置≤30% +3。
 
