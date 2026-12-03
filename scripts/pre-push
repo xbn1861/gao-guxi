@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# 推送门禁（strategy-step6）：pytest 全绿才允许 push，失败不推送。
+# 安装：cp scripts/pre-push .git/hooks/pre-push && chmod +x .git/hooks/pre-push
+set -e
+cd "$(dirname "$0")/../backend"
+if [ -x .venv/bin/python ]; then
+    PY=.venv/bin/python
+else
+    PY=python3
+fi
+echo "[pre-push] pytest 门禁运行中..."
+$PY -m pytest tests/ -q
+echo "[pre-push] pytest 全绿，允许推送。"
