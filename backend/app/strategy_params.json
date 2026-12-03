@@ -4,6 +4,7 @@
  "growth_years": 3,
  "stale_rule_mode": "replace",
  "deduct_cap": 20,
+ "sensitivity_warn": 0.7,
  "coverage_stability": {
    "enabled": true,
    "points": 6
