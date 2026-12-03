@@ -69,10 +69,11 @@ def _metrics_from_cache() -> Metrics:
     )
 
 
-def test_changhong_huayi_excluded_by_revenue_gate():
+def test_changhong_huayi_revenue_gate_single_period_decline_excluded():
+    # 方案A拍板（12-03，单期口径）：长虹华意 CAGR -3.46% 虽属小幅波动，
+    # 但近4期下滑4期且单期幅度-13.05%>5% → 仍出局（深度波动不放行）
     m = _metrics_from_cache()
-    # 营收防线命中：近3年营收CAGR<0 或 近4报告期≥3期下滑（真实数据断言）
-    assert m.revenue_cagr_3y is not None and m.revenue_cagr_3y < 0
+    assert m.revenue_cagr_3y is not None and -5.0 <= m.revenue_cagr_3y < 0
     assert m.revenue_decline_flag is True
     # 硬门槛排除：出局，不进打分
     assert not _value_gate_pass(m, dict(VG))
@@ -89,9 +90,11 @@ def test_changhong_huayi_growth_consistency_flag():
 
 def test_changhong_huayi_sustainable_yield_not_inflated():
     # 旧策略漏洞实证：单年股息率 5.34%、可持续股息率（3年中位口径）4.85%
-    # ≥4% 门槛——旧筛选正是靠中位数口径放行了它；修复由营收防线兜底
+    # ≥4% 门槛——中位口径下它本身过门槛；方案A后由营收门槛（单期-13.05%>5%）兜底出局
     m = _metrics_from_cache()
+    m.np_growth_cagr = 23.49  # 净利CAGR（缓存可算）
     assert m.sustainable_yield is not None and m.sustainable_yield >= 4.0
-    # 营收防线是唯一能拦住它的硬门槛
-    assert m.revenue_cagr_3y is not None and m.revenue_cagr_3y < 0
-    assert not _value_gate_pass(m, dict(VG))
+    # 减收增利标记仍生效（净利CAGR 23.49 vs 营收CAGR -3.46）
+    from app.scoring import growth_consistency_flag
+    assert growth_consistency_flag(m, {"growth_consistency": {"enabled": True}}) \
+        == "revenue_declining"

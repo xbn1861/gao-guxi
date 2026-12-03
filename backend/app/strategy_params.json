@@ -408,7 +408,9 @@
       "enabled": true,
       "revenue_cagr_years": 3,
       "revenue_decline_periods": 4,
-      "revenue_decline_threshold": 3
+      "revenue_decline_threshold": 3,
+      "revenue_cagr_threshold": -5.0,
+      "revenue_decline_pct": 5.0
     },
     "require_ocf_cover_div": true,
     "ocf_cover_div_years": 3

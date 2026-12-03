@@ -132,7 +132,8 @@ def build_metrics(r: pd.Series, now: pd.Timestamp, params: dict) -> scoring.Metr
             sustainable_yield = round(per_share_val * shares / total_mv * 100, 2)
             yield_basis = f"{sus_mode}_3y"
 
-    # 营收稳定性（strategy-step7）：近3年营收CAGR + 近4报告期同比下滑期数；
+    # 营收稳定性（strategy-step7 方案A拍板 12-03）：放宽避免正常经营波动误杀——
+    # 近3年营收CAGR < -5% 或 近4报告期≥3期下滑且单期幅度>5% 才出局；
     # 数据缺失标 revenue_unknown 放行（缺失≠0、不误杀）
     rs_cfg = vg_cfg.get("revenue_stability", {})
     rs = cleaner.revenue_stability_stats(
@@ -140,8 +141,10 @@ def build_metrics(r: pd.Series, now: pd.Timestamp, params: dict) -> scoring.Metr
         decline_periods=int(rs_cfg.get("revenue_decline_periods", 4)))
     revenue_decline_flag = None
     if rs["decline_count"] is not None:
-        revenue_decline_flag = (rs["decline_count"]
-                                >= int(rs_cfg.get("revenue_decline_threshold", 3)))
+        revenue_decline_flag = (
+            rs["decline_count"] >= int(rs_cfg.get("revenue_decline_threshold", 3))
+            and (rs.get("max_decline") or 0)
+            > float(rs_cfg.get("revenue_decline_pct", 5.0)))
     revenue_basis = ("revenue_unknown"
                      if rs["cagr"] is None and rs["decline_count"] is None else None)
 
@@ -275,9 +278,9 @@ def _value_gate_pass(m, vg: dict, web_cont: dict | None = None) -> bool:
     rs = vg.get("revenue_stability", {})
     if rs.get("enabled", False):
         if m.revenue_basis != "revenue_unknown":
-            # 营收数据缺失放行（宁缺勿错杀）；可得即硬卡
+            # 营收数据缺失放行（宁缺勿错杀）；可得即按阈值硬卡（方案A：CAGR<-5%）
             if getattr(m, "revenue_cagr_3y", None) is not None \
-                    and m.revenue_cagr_3y < 0:
+                    and m.revenue_cagr_3y < float(rs.get("revenue_cagr_threshold", -5.0)):
                 return False
             if getattr(m, "revenue_decline_flag", None):
                 return False

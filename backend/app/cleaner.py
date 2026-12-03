@@ -230,7 +230,7 @@ def revenue_stability_stats(fin_df, cagr_years: int = 3,
       <0 的期数；非空值不足 3 期 → None（窗口不完整不下结论）。
     两者均不可得时均为 None：上层标 revenue_unknown 放行，不当0、不误杀。
     """
-    out: dict = {"cagr": None, "decline_count": None}
+    out: dict = {"cagr": None, "decline_count": None, "max_decline": None}
     if fin_df is None or fin_df.empty:
         return out
     try:
@@ -259,6 +259,8 @@ def revenue_stability_stats(fin_df, cagr_years: int = 3,
             tail = yoy[-decline_periods:]
             if len(tail) >= 3:
                 out["decline_count"] = int((tail < 0).sum())
+                negs = [-v for v in tail if v < 0]
+                out["max_decline"] = round(max(negs), 2) if negs else 0.0
         return out
     except Exception:
         return out

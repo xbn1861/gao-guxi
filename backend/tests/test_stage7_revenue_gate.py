@@ -20,7 +20,9 @@ VG = {"enabled": True, "cont_div_min": 10, "yield_min": 4.0,
       "sustainable_yield_min": 4.0, "require_ocf_cover_div": True,
       "revenue_stability": {"enabled": True, "revenue_cagr_years": 3,
                             "revenue_decline_periods": 4,
-                            "revenue_decline_threshold": 3}}
+                            "revenue_decline_threshold": 3,
+                            "revenue_cagr_threshold": -5.0,
+                            "revenue_decline_pct": 5.0}}
 
 
 def _m(**kw) -> Metrics:
@@ -32,15 +34,28 @@ def _m(**kw) -> Metrics:
     return m
 
 
-def test_revenue_cagr_negative_excluded():
-    m = _m(revenue_cagr_3y=-4.39, revenue_decline_flag=True)
+def test_revenue_cagr_deep_decline_excluded():
+    # 方案A：CAGR < -5% 才出局
+    m = _m(revenue_cagr_3y=-6.0, revenue_decline_flag=None)
     assert not _value_gate_pass(m, dict(VG))
+
+
+def test_revenue_cagr_small_decline_passes():
+    # 方案A：小幅下滑（CAGR -3%）放行，不再一刀切误杀
+    m = _m(revenue_cagr_3y=-3.0, revenue_decline_flag=False)
+    assert _value_gate_pass(m, dict(VG))
 
 
 def test_revenue_decline_flag_excluded():
-    # 营收CAGR为正但近4报告期≥3期下滑 → 出局（减收增利不得放行）
+    # 近4报告期≥3期下滑且单期幅度>5% → 出局
     m = _m(revenue_cagr_3y=2.0, revenue_decline_flag=True)
     assert not _value_gate_pass(m, dict(VG))
+
+
+def test_revenue_decline_small_amp_passes():
+    # 3期下滑但幅度≤5%（正常经营波动）→ 放行
+    m = _m(revenue_cagr_3y=2.0, revenue_decline_flag=False)
+    assert _value_gate_pass(m, dict(VG))
 
 
 def test_revenue_unknown_passes():
@@ -68,19 +83,21 @@ def _load_rows(p: Path) -> pd.DataFrame:
 
 
 def test_revenue_stability_stats_real_cache_changhong_huayi():
-    # 真实缓存回归：长虹华意(000404) 营收连续下滑
+    # 真实缓存回归：长虹华意(000404) CAGR小幅下滑但单期-13.05%>5% → 仍出局
     p = ROOT / "backend" / "cache" / "financial" / "000404.json"
     if not p.exists():
         return  # 缓存文件缺失时跳过（回归用例在 test_changhong_huayi 中硬断言）
     fin = _load_rows(p)
     s = cleaner.revenue_stability_stats(fin, cagr_years=3, decline_periods=4)
-    assert s["cagr"] is not None and s["cagr"] < 0
+    assert s["cagr"] is not None and -5.0 <= s["cagr"] < 0
     assert s["decline_count"] is not None and s["decline_count"] >= 3
+    # 单期幅度>5% → 触发门槛（拍板口径：近4期≥3期下滑且单期幅度>5%）
+    assert s["max_decline"] is not None and s["max_decline"] > 5.0
 
 
 def test_revenue_stability_stats_empty():
     s = cleaner.revenue_stability_stats(None)
-    assert s == {"cagr": None, "decline_count": None}
+    assert s == {"cagr": None, "decline_count": None, "max_decline": None}
 
 
 def test_revenue_stability_stats_insufficient_window():
