@@ -98,17 +98,78 @@ def _spot_tx() -> pd.DataFrame:
     return df[[*SPOT_COL_MAP.values()]]
 
 
-def _spot_industry_map() -> dict:
-    """东财 clist 全市场行业映射：f12 代码 → f100 行业，翻页拉全市场。
+def _spot_industry_map_ths() -> dict:
+    """同花顺行业成分备用源：90 板块 × d.10jqka blockrank（一板一次拿全成分）。
 
-    替代已失效的 baostock 行业映射（12-03 账号被拉黑）。成功即落盘
-    cache/industry_map.json，失败读上次成功映射兜底（push2 对本机 IP
-    间歇性限流），都没有才由 fetch_spot 降级为空。
+    东财 push2 全域名限流时的兜底；需 hexin-v cookie（akshare 内置 ths.js 生成）。
+    """
+    import json
+    import time
+    import requests
+    import py_mini_racer
+    import akshare as ak
+    from akshare.datasets import get_ths_js
+    js = py_mini_racer.MiniRacer()
+    js.eval(open(get_ths_js("ths.js")).read())
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/89.0",
+        "Cookie": f"v={js.call('v')}",
+        "Referer": "https://q.10jqka.com.cn/",
+    }
+    out: dict = {}
+    boards = ak.stock_board_industry_name_ths()
+    for name, code in zip(boards["name"], boards["code"]):
+        try:
+            r = requests.get(f"https://d.10jqka.com.cn/v4/blockrank/{code}/199112/d1000.js",
+                             headers=headers, timeout=15)
+            t = r.text
+            data = json.loads(t[t.index("(") + 1:t.rindex(")")])
+            for item in data.get("items", []):
+                sym = str(item.get("5", "")).zfill(6)
+                if sym.isdigit() and len(sym) == 6:
+                    out[sym] = name
+        except Exception as e:
+            log.warning("THS行业[%s] 失败: %s", name, e)
+        time.sleep(0.5)
+    return out
+
+
+def _spot_industry_map() -> dict:
+    """全市场行业映射：东财 clist f100 主源 → 同花顺成分备用源 → 上次成功映射兜底。
+
+    替代已失效的 baostock 行业映射（12-03 账号被拉黑）。任一源成功即落盘
+    cache/industry_map.json，全失败读上次成功映射（push2 对本机 IP 间歇性
+    限流），都没有才由 fetch_spot 降级为空。
     """
     import json
     from pathlib import Path
     import requests
     cache_file = Path(__file__).resolve().parent.parent / "cache" / "industry_map.json"
+
+    def _save(m: dict) -> None:
+        try:
+            cache_file.parent.mkdir(exist_ok=True)
+            cache_file.write_text(json.dumps(m, ensure_ascii=False))
+        except Exception:
+            pass
+
+    out = _spot_industry_map_em()
+    if not out:
+        out = _spot_industry_map_ths()
+    if out:
+        _save(out)
+        return out
+    if cache_file.exists():
+        try:
+            return json.loads(cache_file.read_text())
+        except Exception:
+            pass
+    return out
+
+
+def _spot_industry_map_em() -> dict:
+    """东财 clist 全市场行业映射：f12 代码 → f100 行业，翻页拉全市场。"""
+    import requests
     url = "https://push2.eastmoney.com/api/qt/clist/get"
     out: dict = {}
     for pn in range(1, 30):
@@ -122,18 +183,6 @@ def _spot_industry_map() -> dict:
             out[str(d["f12"])] = d.get("f100") or ""
         if len(diff) < 500:
             break
-    if out:
-        try:
-            cache_file.parent.mkdir(exist_ok=True)
-            cache_file.write_text(json.dumps(out, ensure_ascii=False))
-        except Exception:
-            pass
-        return out
-    if cache_file.exists():
-        try:
-            return json.loads(cache_file.read_text())
-        except Exception:
-            pass
     return out
 
 
