@@ -99,6 +99,7 @@ def row_to_dict(r: dict) -> dict:
         "div_gap_count": _clean(r.get("div_gap_count")),
         "no_recent_dividend": bool(_clean(r.get("no_recent_dividend"), False)),
         "cont_div_years": _clean(r.get("cont_div_years")),
+        "cont_div_single_source": bool(_clean(r.get("cont_div_single_source"), False)),
         "fake_high_yield": bool(_clean(r.get("fake_high_yield"), False)),
         "cashflow_bad": bool(_clean(r.get("cashflow_bad"), False)),
         "tags": _json_field(r.get("tags"), []),

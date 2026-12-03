@@ -125,20 +125,33 @@ def build_metrics(r: pd.Series, now: pd.Timestamp, params: dict) -> scoring.Metr
     )
 
 
+def _merged_cont_years(m, web_cont: dict | None, merge: str = "min") -> tuple:
+    """连续分红年数合并：双源可用取 min（保守，2026-12-03 影响面分析：出池 0 只）；
+    仅单源用可得源并标 single_source（可选降权，single_source_deduct）。
+    返回 (cont_years, single_source)。"""
+    web = (web_cont or {}).get(str(getattr(m, "symbol", "")))
+    web = int(web) if web is not None else None
+    loc = m.cont_div_years
+    if loc is not None and web is not None:
+        return (min(int(loc), web) if merge == "min"
+                else max(int(loc), web)), False
+    if web is not None:
+        return web, True
+    if loc is not None:
+        return int(loc), True
+    return None, False
+
+
 def _value_gate_pass(m, vg: dict, web_cont: dict | None = None) -> bool:
     """价值白马硬门槛（量化画像）：连续分红≥N年 / 可持续股息率≥X / 分红率 30~70。
 
-    连续分红年数取本地计算与网页映射（盈慢网）双源可用时的较小值。
+    连续分红年数已在 build_snapshot 经 _merged_cont_years 合并（双源取 min）。
     股息率门槛用可持续股息率（近3年分红中位数或最低/当前总市值，口径见
     yield_basis）；可持续口径不可得时回退原单年口径。
     分红率数据不足以评估时放行，交打分层。
     """
     cont_min = int(vg.get("cont_div_min", 10))
     cont = m.cont_div_years
-    if web_cont:
-        web = web_cont.get(m.symbol)
-        if web is not None:
-            cont = max(cont or 0, int(web))
     if cont is None or cont < cont_min:
         return False
     # 可持续股息率优先；不可得回退原单年口径
@@ -212,6 +225,8 @@ def build_snapshot(trade_day: date = None, save: bool = True) -> pd.DataFrame:
     skipped = 0
     interval = float(params.get("fetcher", {}).get("symbol_interval", 0.3))
     vg = params.get("value_gate", {})
+    cont_merge = vg.get("cont_merge", "min")            # min=双源可用取min（保守）
+    single_deduct = int(vg.get("single_source_deduct", 0))  # 单源连续分红降权，默认0=只标记
     # 连续分红网页映射（盈慢网）：分红缓存窗口不足时补齐连续年数
     web_cont_path = ROOT / "backend" / "cache" / "cont_div_web.json"
     web_cont = {}
@@ -233,7 +248,7 @@ def build_snapshot(trade_day: date = None, save: bool = True) -> pd.DataFrame:
     except Exception:
         pass
     if web_cont:
-        # 两口径交叉核对：连续分红取 max(本地,网页)，漂移>2年留痕（系统性偏高风险）
+        # 两口径交叉核对：漂移>2年留痕（系统性偏高风险）
         drift = {}
         for s, w in web_cont.items():
             loc = local_cont.get(str(s).zfill(6))
@@ -241,8 +256,18 @@ def build_snapshot(trade_day: date = None, save: bool = True) -> pd.DataFrame:
                 drift[str(s).zfill(6)] = (loc, int(w))
         if drift:
             log.warning("连续分红口径漂移 %d 只（本地 vs 盈慢网）: %s", len(drift), drift)
-        allowed = {str(k).zfill(6) for k in web_cont} | prev_syms
+        # 映射覆盖率监控：第一段候选中被映射覆盖的比例，低于阈值告警（应触发抽样回捞）
         before = len(cand)
+        if before:
+            first_syms = {str(s).zfill(6) for s in cand["symbol"]}
+            coverage = len(first_syms & {str(k).zfill(6) for k in web_cont}) / before
+            cov_warn = float(vg.get("mapping_coverage_warn", 0.95))
+            if coverage < cov_warn:
+                log.warning("映射覆盖率 %.1f%% 低于阈值 %.0f%%，映射外候选 %d 只"
+                            "（应跑 scrape_cont_div_web.py --backfill 抽样回捞）",
+                            coverage * 100, cov_warn * 100, before - len(
+                                first_syms & {str(k).zfill(6) for k in web_cont}))
+        allowed = {str(k).zfill(6) for k in web_cont} | prev_syms
         cand = cand[cand["symbol"].astype(str).str.zfill(6).isin(allowed)]
         log.info("拉取范围收缩（连续分红映射∪昨日入表）: %d -> %d 只", before, len(cand))
     else:
@@ -263,17 +288,19 @@ def build_snapshot(trade_day: date = None, save: bool = True) -> pd.DataFrame:
         # 价值白马硬门槛（量化画像 2026-12-02）：连续分红≥N年 / 股息率≥X /
         # 分红率 30~70。不达标直接出局，不进快照不参与打分。
         # 网页映射补齐连续年数，门槛与入表显示同源。
-        if web_cont:
-            web = web_cont.get(str(m.symbol))
-            if web is not None:
-                m.cont_div_years = max(m.cont_div_years or 0, int(web))
-        if vg.get("enabled", False) and not _value_gate_pass(m, vg, web_cont):
+        # 连续分红合并：双源可用取 min（保守），仅单源标 single_source
+        m.cont_div_years, cont_single = _merged_cont_years(m, web_cont, cont_merge)
+        if vg.get("enabled", False) and not _value_gate_pass(m, vg):
             skipped += 1
             continue
         if interval > 0:
             time.sleep(interval)   # 逐股节流，避免公开接口反爬封禁
         gates = classifier.check_gates(m, params)
         score = scoring.total_score(m, params)
+        if cont_single and single_deduct:
+            # 单源连续分红降权（可配置，默认 0=只标记不扣分）
+            score["total"] += single_deduct
+            score["detail"]["单源连续分红"] = single_deduct
         tags, alerts = classifier.build_tags(m, params)
         pool, pool_reason = classifier.classify(m, gates, params)
         advice = classifier.position_advice(pool, m.price_position, params)
@@ -293,6 +320,7 @@ def build_snapshot(trade_day: date = None, save: bool = True) -> pd.DataFrame:
             "div_gap_count": m.div_gap_count,
             "no_recent_dividend": m.no_recent_dividend,
             "cont_div_years": m.cont_div_years,
+            "cont_div_single_source": cont_single,
             "fake_high_yield": any("异常高息" in t for t in tags),
             "div_anomaly": any("疑似特别分红" in t for t in tags),
             "cashflow_bad": "现金流恶化" in tags,

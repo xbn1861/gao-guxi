@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from app import classifier, cleaner  # noqa: E402
 from app.scoring import Metrics  # noqa: E402
-from app.snapshot import _value_gate_pass  # noqa: E402
+from app.snapshot import _merged_cont_years, _value_gate_pass  # noqa: E402
 
 VG = {"enabled": True, "cont_div_min": 10, "yield_min": 4.0,
       "sustainable_yield_min": 4.0, "payout_min": 30, "payout_max": 70}
@@ -69,3 +69,35 @@ def test_suspicious_special_dividend_tag():
                  payout_ratio=60.0, div_yoy=5.0)
     tags2, _ = classifier.build_tags(m2, params)
     assert "疑似特别分红" not in tags2
+
+
+def test_merged_cont_years_takes_min_when_both_sources():
+    # 双源可用取 min（保守）：本地 20、网页 13 → 13，非单源
+    m = Metrics(symbol="000000", name="测试", industry="", close=10.0, cont_div_years=20)
+    cont, single = _merged_cont_years(m, {"000000": 13}, merge="min")
+    assert cont == 13 and single is False
+    # max 模式口径可配置
+    cont_max, _ = _merged_cont_years(m, {"000000": 13}, merge="max")
+    assert cont_max == 20
+
+
+def test_merged_cont_years_single_source_marked():
+    # 仅网页源 → 用网页并标 single_source
+    m = Metrics(symbol="000000", name="测试", industry="", close=10.0, cont_div_years=None)
+    cont, single = _merged_cont_years(m, {"000000": 15}, merge="min")
+    assert cont == 15 and single is True
+    # 仅本地源 → 用本地并标 single_source
+    m2 = Metrics(symbol="000000", name="测试", industry="", close=10.0, cont_div_years=12)
+    cont2, single2 = _merged_cont_years(m2, {}, merge="min")
+    assert cont2 == 12 and single2 is True
+
+
+def test_single_source_still_gated_by_min_threshold():
+    # 单源数据也必须过硬门槛（不得静默当双源）
+    m = Metrics(symbol="000000", name="测试", industry="", close=10.0,
+                dividend_yield=4.5, sustainable_yield=4.2, yield_basis="median_3y",
+                cont_div_years=None, payout_ratio=50)
+    cont, single = _merged_cont_years(m, {"000000": 11}, merge="min")
+    m.cont_div_years = cont
+    assert single is True
+    assert _value_gate_pass(m, VG)

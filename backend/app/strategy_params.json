@@ -396,7 +396,10 @@
   "payout_max": 70,
   "sustainable_yield_min": 4.0,
   "sustainable_years": 3,
-  "sustainable_mode": "median"
+  "sustainable_mode": "median",
+  "cont_merge": "min",
+  "single_source_deduct": 0,
+  "mapping_coverage_warn": 0.95
  },
  "fetcher": {
   "symbol_interval": 0.3,

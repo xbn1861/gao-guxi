@@ -48,7 +48,76 @@ def fetch_cont_year(code: str):
     return int(m.group(1)) if m else None
 
 
+def _local_cont_map() -> dict:
+    """本地分红缓存的连续分红年数映射 {symbol: years}（零网络，纯 python）。"""
+    out = {}
+    for p in (ROOT / "backend" / "cache" / "dividend").glob("*.json"):
+        if p.name.endswith(".miss.json"):
+            continue
+        try:
+            raw = json.loads(p.read_text())
+            per_fy = {}
+            for r in raw.get("rows") or []:
+                fy = int(str(r.get("报告期") or "")[:4] or 0)
+                v = float(r.get("每股股利") or 0)
+                if fy and v > 0:
+                    per_fy[fy] = per_fy.get(fy, 0.0) + v
+            if not per_fy:
+                continue
+            cont = 0
+            fy = max(per_fy)
+            while per_fy.get(fy, 0.0) > 0:
+                cont += 1
+                fy -= 1
+            if cont:
+                out[p.stem] = cont
+        except Exception:
+            continue
+    return out
+
+
+def backfill(sample: int = 20) -> None:
+    """抽样回捞：映射外但本地缓存显示连续分红≥N年的股票逐股拉取，防架构性漏选。
+
+    收缩逻辑以映射∪昨日入表为准，映射外候选会被永久漏选（行情波动跌出
+    第一段/股息率单年跌破阈值）；本地分红数据显示 cont≥10 的映射外股票
+    是漏选高危名单，定期抽样拉取补齐映射。1秒/只节流，失败即停不重试。
+    """
+    result = json.loads(OUT.read_text()) if OUT.exists() else {}
+    cont_min = 10
+    local = _local_cont_map()
+    missing = sorted(s for s, y in local.items() if y >= cont_min
+                     and s not in result)[:sample]
+    print(f"本地 cont≥{cont_min} 且映射外 {len(missing)} 只（抽样上限 {sample}）", flush=True)
+    ok = 0
+    for code in missing:
+        try:
+            n = fetch_cont_year(code)
+            if n is not None:
+                result[code] = n
+                ok += 1
+                print(f"[回捞] {code}: 连续分红 {n} 年", flush=True)
+            else:
+                print(f"[无数据] {code}", flush=True)
+        except Exception as e:
+            print(f"[失败] {code}: {str(e)[:60]}（停止本轮，防续长冷却）", flush=True)
+            break
+        time.sleep(1.0)
+    OUT.write_text(json.dumps(result, ensure_ascii=False, indent=1),
+                   encoding="utf-8")
+    print(f"回捞完成：成功 {ok}，映射共 {len(result)} 条", flush=True)
+
+
 def main() -> None:
+    import argparse
+    ap = argparse.ArgumentParser(description="盈慢网连续分红年数抓取")
+    ap.add_argument("--backfill", action="store_true",
+                    help="抽样回捞映射外但本地 cont≥10 的股票")
+    ap.add_argument("--sample", type=int, default=20, help="回捞抽样上限（默认20只）")
+    args = ap.parse_args()
+    if args.backfill:
+        backfill(sample=args.sample)
+        return
     result = {}
     if OUT.exists():
         result = json.loads(OUT.read_text())
