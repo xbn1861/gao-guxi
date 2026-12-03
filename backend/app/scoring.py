@@ -52,6 +52,9 @@ class Metrics:
     np_growth_basis: Optional[str] = None     # deduct_non_recurring / net_profit_fallback / single_year_fallback
     np_growth_note: Optional[str] = None      # 回退净利润时注明"未用扣非，受非经常性损益影响"
     ocf_to_np_3y: Optional[float] = None      # 近3年净现比中位数
+    np_ocf_basis: Optional[str] = None        # 银保不适用标 na_bank_insurance
+    fcf_cover_basis: Optional[str] = None     # 银保不适用标 na_bank_insurance
+    coverage_basis: Optional[str] = None      # 银保不适用标 na_bank_insurance
     pb_bonus_blocked_reason: Optional[str] = None  # PB低位加分被阻断的原因（不静默）
     data_date: Optional[str] = None           # 五类缓存中最旧的刷新日期（数据截至）
 
@@ -133,13 +136,16 @@ def coverage_stability_bonus(m: Metrics, params: dict) -> int:
     替换"分红有边界/分红率"单年评分项（硬门槛后区分度低），基于任务2的
     多年覆盖倍数（coverage_ocf/fcf 任一 ≥ coverage_min）；不达标或缺失 → 0
     （缺失不当 0 分：本项为加分项，缺失即不加）。
+    阶段4豁免清单同步：银保豁免净现比+FCF+覆盖稳定性（银行现金流口径与
+    实体企业不同，不直接比），行级标 np_ocf_basis="na_bank_insurance"。
     """
-    rule = params.get("coverage_stability", {})
+    if m.is_bank:
+        return 0
     cov_min = float(params.get("value_gate", {}).get("coverage_min", 1.0))
     covs = [c for c in (m.coverage_ocf, m.coverage_fcf) if c is not None]
     if not covs or max(covs) < cov_min:
         return 0
-    return int(rule.get("points", 6))
+    return int(params.get("coverage_stability", {}).get("points", 6))
 
 
 def total_score(m: Metrics, params: dict) -> dict:

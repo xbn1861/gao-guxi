@@ -156,6 +156,10 @@ def build_metrics(r: pd.Series, now: pd.Timestamp, params: dict) -> scoring.Metr
         pb_pct, roe_3y_val, div.get("div_yoy"), coverage_ocf, coverage_fcf, params)
 
     industry = str(r.get("industry", ""))
+    # 银保判定（阶段4）：豁免净现比+FCF+覆盖稳定性，行级显式标 na_bank_insurance
+    is_bank = ("银行" in industry or "保险" in industry
+               or "货币金融服务" in industry)
+    na_basis = "na_bank_insurance" if is_bank else None
     return scoring.Metrics(
         symbol=symbol, name=str(r["name"]), industry=industry, close=price,
         pb=pb_val,
@@ -173,14 +177,16 @@ def build_metrics(r: pd.Series, now: pd.Timestamp, params: dict) -> scoring.Metr
         pb_percentile=pb_pct,
         div_gap_count=div["div_gap_count"],
         no_recent_dividend=div["no_recent_dividend"],
-        is_bank=("银行" in industry or "保险" in industry
-                 or "货币金融服务" in industry),
+        is_bank=is_bank,
         cont_div_years=div.get("cont_years"),
         cont_div_first_fy=div.get("first_fy"),
         sustainable_yield=sustainable_yield,
         yield_basis=yield_basis,
         coverage_ocf=coverage_ocf,
         coverage_fcf=coverage_fcf,
+        np_ocf_basis=na_basis,
+        fcf_cover_basis=na_basis,
+        coverage_basis=na_basis,
         div_growth_cagr=div_growth_cagr,
         div_growth_basis=div_growth_basis,
         np_growth_cagr=np_growth_cagr,
@@ -398,6 +404,9 @@ def build_snapshot(trade_day: date = None, save: bool = True) -> pd.DataFrame:
                 "single_year_fallback" if m.dividend_yield is not None else None),
             "coverage_ocf": m.coverage_ocf,
             "coverage_fcf": m.coverage_fcf,
+            "np_ocf_basis": m.np_ocf_basis,
+            "fcf_cover_basis": m.fcf_cover_basis,
+            "coverage_basis": m.coverage_basis,
             "div_growth_cagr": m.div_growth_cagr,
             "div_growth_basis": m.div_growth_basis,
             "np_growth_cagr": m.np_growth_cagr,
