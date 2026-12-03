@@ -387,6 +387,8 @@
   "pe_max": 20.0,
   "pe_max_fi": 30.0,
   "turnover_max": 1.5,
+  "amount_min": 5000000.0,
+  "skip_suspended": true,
   "skip_st": true
  },
  "value_gate": {

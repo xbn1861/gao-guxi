@@ -16,7 +16,7 @@ log = logging.getLogger(__name__)
 SPOT_COL_MAP = {
     "代码": "symbol", "名称": "name", "最新价": "close",
     "市盈率-动态": "pe", "市净率": "pb", "换手率": "turnover",
-    "总市值": "total_mv",
+    "总市值": "total_mv", "成交额": "amount",
 }
 
 # 分红与财务的列别名（不同源的口径名不同，清洗层按此检测）
@@ -100,6 +100,8 @@ def _spot_tx() -> pd.DataFrame:
     for col in ("close", "pe", "pb", "turnover", "total_mv"):
         df[col] = pd.to_numeric(df[col], errors="coerce")
     df["total_mv"] = df["total_mv"] * 1e8              # 亿 → 元，对齐东财口径
+    if "amount" not in df.columns:
+        df["amount"] = None   # 腾讯源无成交额列 → 预筛不做成交额过滤（缺失不误杀）
     return df[[*SPOT_COL_MAP.values()]]
 
 

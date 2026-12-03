@@ -46,6 +46,13 @@ def first_stage_candidates(spot: pd.DataFrame, params: dict) -> pd.DataFrame:
     ]
     if pf.get("skip_st", True):
         cand = cand[~cand["name"].str.contains("ST")]
+    # 流动性过滤：成交额下限（元）避免只卡低换手的流动性陷阱——缺失不误杀；
+    # 停牌（最新价缺失/非正）剔除
+    if "amount" in spot.columns:
+        amt = pd.to_numeric(spot["amount"], errors="coerce").reindex(cand.index)
+        cand = cand[amt.isna() | (amt >= pf.get("amount_min", 5000000.0))]
+    if pf.get("skip_suspended", True):
+        cand = cand[cand["close"].notna() & (cand["close"] > 0)]
     # 仅沪深主板：60/00 开头（剔除科创板/创业板/北交所）
     return cand[cand["symbol"].astype(str).str.zfill(6).str.match(r"^(60|00)")]
 
