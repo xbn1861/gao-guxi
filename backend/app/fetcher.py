@@ -127,6 +127,7 @@ def _spot_industry_map_ths() -> dict:
         "Referer": "https://q.10jqka.com.cn/",
     })
     out: dict = {}
+    boards_done = 0
     boards = ak.stock_board_industry_name_ths()
     for name, code in zip(boards["name"], boards["code"]):
         try:
@@ -140,40 +141,70 @@ def _spot_industry_map_ths() -> dict:
                     out[sym] = name
         except Exception as e:
             log.warning("THS行业[%s] 失败: %s", name, e)
+        boards_done += 1
+        # 分批落盘（12-03 拍板）：每10板合并写一次，防运行中断只剩半截残片；
+        # 门禁以下（<1000条）不写——半截映射当完整映射是 920xxx 残片根因
+        if (boards_done % 10 == 0 and _industry_map_gate(out)):
+            _industry_map_save(out)
         time.sleep(1.0 + random.random() * 0.5)
     return out
+
+
+def _industry_map_cache_path():
+    import json
+    from pathlib import Path
+    return Path(__file__).resolve().parent.parent / "cache" / "industry_map.json"
+
+
+# 映射条目数门禁（12-03 拍板）：全市场映射正常 ≥5000 条（沪深全部主板）；
+# 半截映射（如 THS 中断残片 920xxx 100 条）不得落盘、旧缓存低于门限视为无效
+INDUSTRY_MAP_MIN_ENTRIES = 1000
+
+
+def _industry_map_gate(m: dict) -> bool:
+    return bool(m) and len(m) >= INDUSTRY_MAP_MIN_ENTRIES
+
+
+def _industry_map_save(m: dict) -> None:
+    import json
+    try:
+        p = _industry_map_cache_path()
+        p.parent.mkdir(exist_ok=True)
+        p.write_text(json.dumps(m, ensure_ascii=False))
+    except Exception:
+        pass
 
 
 def _spot_industry_map() -> dict:
     """全市场行业映射：东财 clist f100 主源 → 同花顺成分备用源 → 上次成功映射兜底。
 
-    替代已失效的 baostock 行业映射（12-03 账号被拉黑）。任一源成功即落盘
-    cache/industry_map.json，全失败读上次成功映射（push2 对本机 IP 间歇性
-    限流），都没有才由 fetch_spot 降级为空。
+    替代已失效的 baostock 行业映射（12-03 账号被拉黑）。任一源成功且过条目数
+    门禁才落盘 cache/industry_map.json；全失败读上次成功映射（push2 对本机
+    IP 间歇性限流），旧缓存低于门限（半截残片）视为无效，都没有才降级为空。
     """
     import json
-    from pathlib import Path
-    cache_file = Path(__file__).resolve().parent.parent / "cache" / "industry_map.json"
-
-    def _save(m: dict) -> None:
-        try:
-            cache_file.parent.mkdir(exist_ok=True)
-            cache_file.write_text(json.dumps(m, ensure_ascii=False))
-        except Exception:
-            pass
+    cache_file = _industry_map_cache_path()
 
     out = _spot_industry_map_em()
-    if not out:
-        out = _spot_industry_map_ths()
-    if out:
-        _save(out)
+    if not _industry_map_gate(out):
+        try:
+            out = _spot_industry_map_ths()
+        except Exception as e:
+            # THS 异常（如 py_mini_racer 原生库缺失）不得跳过缓存兜底（12-03 实测）
+            log.warning("THS行业映射失败: %s", e)
+        if not _industry_map_gate(out):
+            out = {}
+    if _industry_map_gate(out):
+        _industry_map_save(out)
         return out
     if cache_file.exists():
         try:
-            return json.loads(cache_file.read_text())
+            m = json.loads(cache_file.read_text())
+            if _industry_map_gate(m):
+                return m
         except Exception:
             pass
-    return out
+    return {}
 
 
 def _spot_industry_map_em() -> dict:
@@ -181,25 +212,38 @@ def _spot_industry_map_em() -> dict:
 
     服务端单页实际最多返回 100 条（pz 传多大都一样，5500 只要 ~55 页），
     逐页 0.3s+抖动节流防触发限流；Session 复用 TCP/TLS 连接。
+    push2 系被限流是 IP 级全镜像同封，主机轮换只在连接被断（非 429）时
+    换下一个镜像试整轮（12-03 拍板），不做页级重试（限流期重试延长封禁）。
     """
     import random
     import time
     import requests
-    s = requests.Session()
-    s.headers.update({"User-Agent": "Mozilla/5.0"})
-    url = "https://push2.eastmoney.com/api/qt/clist/get"
+    hosts = ["push2.eastmoney.com", "1.push2.eastmoney.com",
+             "2.push2.eastmoney.com", "90.push2.eastmoney.com"]
     out: dict = {}
-    for pn in range(1, 80):
-        r = s.get(url, params={
-            "pn": pn, "pz": 100, "po": 1, "np": 1, "fltt": 2, "invt": 2,
-            "fid": "f12", "fs": "m:0+t:6,m:0+t:80,m:1+t:2,m:1+t:23,m:0+t:81+s:2048",
-            "fields": "f12,f100"}, timeout=30)
-        diff = (r.json().get("data") or {}).get("diff") or []
-        for d in diff:
-            out[str(d["f12"])] = d.get("f100") or ""
-        if len(diff) < 100:
+    for host in hosts:
+        s = requests.Session()
+        s.headers.update({"User-Agent": "Mozilla/5.0"})
+        url = f"https://{host}/api/qt/clist/get"
+        try:
+            for pn in range(1, 80):
+                r = s.get(url, params={
+                    "pn": pn, "pz": 100, "po": 1, "np": 1, "fltt": 2, "invt": 2,
+                    "fid": "f12", "fs": "m:0+t:6,m:0+t:80,m:1+t:2,m:1+t:23,m:0+t:81+s:2048",
+                    "fields": "f12,f100"}, timeout=30)
+                diff = (r.json().get("data") or {}).get("diff") or []
+                for d in diff:
+                    out[str(d["f12"])] = d.get("f100") or ""
+                if len(diff) < 100:
+                    break
+                time.sleep(0.3 + random.random() * 0.4)
+        except requests.RequestException as e:
+            log.warning("EM行业映射[%s] 失败: %s", host, e)
+            out = {}
+            continue
+        s.close()
+        if out:
             break
-        time.sleep(0.3 + random.random() * 0.4)
     return out
 
 

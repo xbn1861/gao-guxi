@@ -21,6 +21,21 @@ log = logging.getLogger(__name__)
 ROOT = Path(__file__).resolve().parent.parent.parent  # 仓库根目录
 
 
+_FI_INDUSTRY_KEYS = ("银行", "保险", "货币金融服务")
+_FI_NAME_KEYS = ("银行", "保险", "人寿", "财险", "养老险", "健康险", "货币金融服务")
+
+
+def _fi_hit(industry: str, name: str = "") -> bool:
+    """银保判定（阶段4）：行业命中为主；行业映射缺失（industry空）时名称兜底——
+    防映射失败时银保豁免失效、净现比被误标数据缺失压分（12-03 拍板修复）。"""
+    industry, name = str(industry or ""), str(name or "")
+    if industry and any(k in industry for k in _FI_INDUSTRY_KEYS):
+        return True
+    if not industry and any(k in name for k in _FI_NAME_KEYS):
+        return True
+    return False
+
+
 def first_stage_candidates(spot: pd.DataFrame, params: dict) -> pd.DataFrame:
     """第一段行情宽松筛（snapshot.py 与 populate_cache.py 共用，改门槛自动同步）。
 
@@ -34,7 +49,8 @@ def first_stage_candidates(spot: pd.DataFrame, params: dict) -> pd.DataFrame:
     # PE_TTM 上限激活（默认20）：避免低PB高PE价值陷阱；银行/保险用行业分组阈值
     pe_max = pf.get("pe_max", 20.0)
     pe_max_fi = pf.get("pe_max_fi", 30.0)
-    is_fi = ind.apply(lambda x: any(k in x for k in ("银行", "保险", "货币金融服务")))
+    is_fi = pd.Series([_fi_hit(i, n) for i, n in zip(spot["industry"], spot["name"])],
+                      index=spot.index)
     pe_cap = pd.Series(pe_max, index=spot.index)
     pe_cap[is_fi] = pe_max_fi
     cand = spot[
@@ -153,9 +169,7 @@ def build_metrics(r: pd.Series, now: pd.Timestamp, params: dict) -> scoring.Metr
     # 流出），口径不适用 → na_bank_insurance 豁免（与覆盖约束银保豁免同口径）
     ocf_div = cleaner.ocf_div_cover_3y(
         cash_df, div_df, years=int(vg_cfg.get("ocf_cover_div_years", 3)))
-    is_bank_fi = ("银行" in str(r.get("industry", ""))
-                  or "保险" in str(r.get("industry", ""))
-                  or "货币金融服务" in str(r.get("industry", "")))
+    is_bank_fi = _fi_hit(str(r.get("industry", "")), str(r.get("name", "")))
     if is_bank_fi:
         ocf_cover_div_3y = None
         ocf_cover_basis = "na_bank_insurance"
@@ -192,8 +206,7 @@ def build_metrics(r: pd.Series, now: pd.Timestamp, params: dict) -> scoring.Metr
     industry = str(r.get("industry", ""))
     # 银保判定（阶段4）：豁免净现比+FCF+覆盖稳定性，行级显式标 na_bank_insurance；
     # 非银保但 FCF/净现比缺失（数据缺失）→ na_field_missing（阶段6拍板：缺失≠0分）
-    is_bank = ("银行" in industry or "保险" in industry
-               or "货币金融服务" in industry)
+    is_bank = _fi_hit(industry, str(r["name"]))
     if is_bank:
         na_basis = "na_bank_insurance"
     elif ocf_to_np is None or fcf_cover is None:
