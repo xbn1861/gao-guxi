@@ -15,6 +15,7 @@ import logging
 import pandas as pd
 
 from .fetcher import DIV_COLS, FIN_COLS
+from .sanitize import _CN_UNIT
 
 log = logging.getLogger(__name__)
 
@@ -74,6 +75,24 @@ def validate_df(kind: str, df: pd.DataFrame):
                 issues.append(f"最新日期 {dates.max():%Y-%m-%d} 超过 {FRESH_DAYS} 天")
         if dates.duplicated().any():
             issues.append("日期存在重复")
+
+    # 脏值门禁：布尔占位/百分号字符串/中文单位数字一律拒绝落盘
+    # （正常链路已在 sanitize_df 清洗掉；走到这里还有 = 绕过了写入门禁，宁拒不写）
+    n_bool = n_pct = 0
+    for col in df.columns:
+        s = str(col)
+        if any(k in s for k in ("日期", "报告期", "trade_date", "DATE", "date", "除权除息日")):
+            continue  # 日期类列是文本语义，不查
+        for v in df[col]:
+            if isinstance(v, bool):
+                n_bool += 1
+            elif isinstance(v, str):
+                t = v.strip()
+                if t.endswith("%") or _CN_UNIT.match(t):
+                    n_pct += 1
+    if n_bool or n_pct:
+        issues.append(f"脏值未清洗: 布尔占位 {n_bool} 条, 百分号/中文单位 {n_pct} 条"
+                      "（应先过 sanitize_df）")
 
     # 准确度：价格类列
     if kind == "kline":

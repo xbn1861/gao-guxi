@@ -19,6 +19,7 @@ from typing import Callable, Optional
 import pandas as pd
 
 from . import validator
+from .sanitize import sanitize_df
 
 log = logging.getLogger(__name__)
 
@@ -28,7 +29,10 @@ MISS_TTL_DAYS = 5   # 负缓存：全源失败/校验失败的记忆天数（过
 
 
 def _write(path: Path, df: pd.DataFrame) -> None:
-    """写入缓存文件（today 日期戳 + rows）。"""
+    """写入缓存文件（today 日期戳 + rows）。写入前强制过清洗门禁（兜底，正常已在 get_df 清洗）。"""
+    df, stats = sanitize_df(df)
+    if stats:
+        log.info("写入门禁清洗[%s]: %s", path.stem, stats)
     path.parent.mkdir(parents=True, exist_ok=True)
     # to_json 处理 numpy 类型与 NaN→null，round-trip 后 cleaner 层按列名容错读取
     rows = json.loads(df.to_json(orient="records", force_ascii=False))
@@ -112,6 +116,10 @@ def get_df(kind: str, symbol: str, fetch_fn: Callable,
             return fallback
         _write_miss(kind, symbol, "全源返回空")
         return df
+    # 写入门禁：源数据先清洗（布尔/百分号/中文单位/空占位）再校验
+    df, stats = sanitize_df(df)
+    if stats:
+        log.info("源数据清洗[%s/%s]: %s", kind, symbol, stats)
     ok, issues = validator.validate_df(kind, df)
     if not ok:
         # 校验失败：数据不写缓存（避免脏数据长期污染），本次照常返回由上层降级；
@@ -174,6 +182,10 @@ def get_df_incremental(kind: str, symbol: str, fetch_fn: Callable,
                     return cached
                 if new is None or new.empty:
                     return cached
+                # 写入门禁：新拉数据先清洗再合并校验
+                new, stats = sanitize_df(new)
+                if stats:
+                    log.info("源数据清洗[%s/%s]: %s", kind, symbol, stats)
                 merged = (pd.concat([cached, new], ignore_index=True)
                           .drop_duplicates(subset=[date_col], keep="last")
                           .sort_values(date_col))
