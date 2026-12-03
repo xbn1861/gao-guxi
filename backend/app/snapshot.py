@@ -93,7 +93,8 @@ def build_metrics(r: pd.Series, now: pd.Timestamp, params: dict) -> scoring.Metr
         pb_percentile=pb_pct,
         div_gap_count=div["div_gap_count"],
         no_recent_dividend=div["no_recent_dividend"],
-        is_bank=("银行" in industry or "货币金融服务" in industry),
+        is_bank=("银行" in industry or "保险" in industry
+                 or "货币金融服务" in industry),
         cont_div_years=div.get("cont_years"),
         cont_div_first_fy=div.get("first_fy"),
         data_date=cache.data_date(["dividend", "financial", "cashflow",
@@ -122,6 +123,28 @@ def _value_gate_pass(m, vg: dict, web_cont: dict | None = None) -> bool:
     if m.payout_ratio is not None and not (lo <= m.payout_ratio <= hi):
         return False
     return True
+
+
+def _local_cont_map() -> dict:
+    """本地分红缓存的连续分红年数映射 {symbol: years}（零网络）。
+
+    用途：盈慢网映射失效时的收缩兜底（本地 12 年窗口已回填）+
+    两口径交叉核对（max(本地,网页) 有系统性偏高风险，漂移要留痕）。
+    """
+    out = {}
+    now = pd.Timestamp.now()
+    for p in (ROOT / "backend" / "cache" / "dividend").glob("*.json"):
+        try:
+            raw = json.loads(p.read_text())
+            df = pd.DataFrame.from_records(raw.get("rows") or [])
+            if df.empty:
+                continue
+            m = cleaner.dividend_metrics(df, 1.0, now)
+            if m.get("cont_years"):
+                out[p.stem] = int(m["cont_years"])
+        except Exception:
+            continue
+    return out
 
 
 def build_snapshot(trade_day: date = None, save: bool = True) -> pd.DataFrame:
@@ -168,6 +191,7 @@ def build_snapshot(trade_day: date = None, save: bool = True) -> pd.DataFrame:
             log.info("连续分红网页映射 %d 条", len(web_cont))
         except Exception:
             web_cont = {}
+    local_cont = _local_cont_map()   # 本地连续分红：收缩兜底 + 与网页映射交叉核对
     # 拉取范围收缩（方案一 2026-12-03 南哥点单）：白马硬门槛要求连续分红≥10年，
     # 盈慢网映射即该必要条件的权威名单——映射外的股票注定出局，不逐股拉取。
     # 保底并集昨日入表名单，防止映射延迟导致漏拉。
@@ -179,10 +203,27 @@ def build_snapshot(trade_day: date = None, save: bool = True) -> pd.DataFrame:
     except Exception:
         pass
     if web_cont:
+        # 两口径交叉核对：连续分红取 max(本地,网页)，漂移>2年留痕（系统性偏高风险）
+        drift = {}
+        for s, w in web_cont.items():
+            loc = local_cont.get(str(s).zfill(6))
+            if loc is not None and abs(loc - int(w)) > 2:
+                drift[str(s).zfill(6)] = (loc, int(w))
+        if drift:
+            log.warning("连续分红口径漂移 %d 只（本地 vs 盈慢网）: %s", len(drift), drift)
         allowed = {str(k).zfill(6) for k in web_cont} | prev_syms
         before = len(cand)
         cand = cand[cand["symbol"].astype(str).str.zfill(6).isin(allowed)]
         log.info("拉取范围收缩（连续分红映射∪昨日入表）: %d -> %d 只", before, len(cand))
+    else:
+        # 盈慢网映射失效：本地分红缓存连续分红≥N年直接参与收缩（零网络兜底），
+        # 不回退全量逐股拉取（必被限流）
+        cont_min = int(vg.get("cont_div_min", 10))
+        allowed = {s for s, y in local_cont.items() if y >= cont_min} | prev_syms
+        before = len(cand)
+        cand = cand[cand["symbol"].astype(str).str.zfill(6).isin(allowed)]
+        log.info("盈慢网映射失效，本地连续分红≥%d年收缩: %d -> %d 只",
+                 cont_min, before, len(cand))
     for _, r in cand.iterrows():
         try:
             m = build_metrics(r, now, params)

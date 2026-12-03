@@ -162,6 +162,7 @@
    "field": "fcf_cover",
    "type": "tiers",
    "direction": "higher",
+   "exempt_if": "is_bank",
    "tiers": [
     [
      1.5,
@@ -183,6 +184,7 @@
    "field": "ocf_to_np",
    "type": "tiers",
    "direction": "higher",
+   "exempt_if": "is_bank",
    "tiers": [
     [
      1.2,

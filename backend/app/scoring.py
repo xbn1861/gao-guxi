@@ -67,7 +67,7 @@ def total_score(m: Metrics, params: dict) -> dict:
         detail[cf["tag"]] = cf["deduct"]
     total = sum(detail.values()) + sum(v for _, v in deductions)
     return {"detail": detail, "deductions": deductions,
-            "total": total, "bonus_max": P.bonus_max(params)}
+            "total": total, "bonus_max": P.bonus_max(params, m)}
 
 
 def _cashflow_bad(m: Metrics, params: dict) -> bool:

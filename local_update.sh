@@ -46,6 +46,18 @@ if [ "$ok" != "ok" ]; then
     exit 1
 fi
 
+# 3.5 停更告警：生成时间不是今天 = build_static 限流兜底保留了旧数据（静默停更），
+# 页面会一直停在旧数据上没人发现——告警退出，让 cron 失败可见
+stale=$("$PY" -c "
+import json, datetime
+d = json.load(open('frontend/public/data.json'))
+gen = str(d.get('generated_at', ''))[:10]
+print('ok' if gen == datetime.date.today().isoformat() else 'stale')")
+if [ "$stale" != "ok" ]; then
+    LOG "停更告警：data.json 仍是旧数据（generated_at 非今日），限流兜底保留旧表——请排查数据源"
+    exit 1
+fi
+
 # 4. 提交推送（无变化跳过）
 git add frontend/public/data.json backend/cache/
 if git diff --cached --quiet; then

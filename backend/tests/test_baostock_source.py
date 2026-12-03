@@ -31,7 +31,8 @@ def test_merge_financial_columns_match_cleaner():
     df = _merge_financial(roe_map={2022: "11.5", 2023: "12.1"},
                           debt_map={2023: "92.3"},
                           growth_map={2023: "5.2"})
-    assert list(df.columns) == ["报告期", "加权净资产收益率", "资产负债率", "净利润增长率"]
+    assert list(df.columns) == ["报告期", "加权净资产收益率", "资产负债率", "净利润增长率",
+                                "每股收益"]
     assert df.iloc[-1]["报告期"] == "2023-12-31"          # 按报告期升序
     assert df.iloc[-1]["资产负债率"] == "92.3"
     assert pd.isna(df.iloc[0]["资产负债率"])              # 缺失年份为空，不报错
@@ -43,9 +44,9 @@ def test_cashflow_cfotonp_fallback():
     """只有 baostock 比率口径时净现比可用，FCF 覆盖保守降级为 None。"""
     df = pd.DataFrame({"报告期": ["2022-12-31", "2023-12-31"],
                        "CFOToNP": ["0.95", "1.10"]})
-    ocf_to_np, fcf_cover = cashflow_metrics(df)
+    ocf_to_np, fcf_cover, payout = cashflow_metrics(df)
     assert ocf_to_np == 1.10                              # 取最近报告期
-    assert fcf_cover is None
+    assert fcf_cover is None and payout is None
 
 
 def test_cashflow_raw_amounts_still_win():
@@ -53,15 +54,16 @@ def test_cashflow_raw_amounts_still_win():
     df = pd.DataFrame({"NETCASH_OPERATE": [1000], "NETPROFIT": [800],
                        "CONSTRUCT_LONG_ASSET": [200], "DIV_PAY": [500],
                        "CFOToNP": ["0.01"]})
-    ocf_to_np, fcf_cover = cashflow_metrics(df)
+    ocf_to_np, fcf_cover, payout = cashflow_metrics(df)
     assert ocf_to_np == 1.25
     assert fcf_cover == 1.6
+    assert payout == 62.5
 
 
 def test_cashflow_missing_conservative():
-    """全缺 → (None, None)：净现比加分记 0、不打现金流恶化标。"""
-    ocf_to_np, fcf_cover = cashflow_metrics(pd.DataFrame())
-    assert ocf_to_np is None and fcf_cover is None
+    """全缺 → (None, None, None)：净现比加分记 0、不打现金流恶化标。"""
+    ocf_to_np, fcf_cover, payout = cashflow_metrics(pd.DataFrame())
+    assert ocf_to_np is None and fcf_cover is None and payout is None
 
 
 # ---------- 分红：baostock 列名对齐 DIV_COLS 别名 ----------

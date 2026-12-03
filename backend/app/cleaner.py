@@ -251,38 +251,47 @@ def financial_ratios(fin_df: Optional[pd.DataFrame]) -> dict:
 
 
 def cashflow_metrics(cash_df: Optional[pd.DataFrame]) -> Tuple[Optional[float], Optional[float], Optional[float]]:
-    """净现比、FCF 覆盖倍数与分红率（最近报告期口径）。
+    """净现比、FCF 覆盖倍数与分红率（最新可得报告期口径）。
 
     净现比   = 经营活动现金流净额 ÷ 净利润（>80% 达标，防借钱分红）
     FCF覆盖 = (经营现金流净额 − 资本开支) ÷ 分红支出
     分红率   = 分红支出 ÷ 净利润 × 100（「分配股利、利润或偿付利息支付的现金」
               含利息，作为分红总额的近似；精确口径需个股分红总额×股本）
+    - 行序不假设：部分源（baostock）返回最新在前的倒序，统一按报告期排序后
+      从最新向前找首个可算的行（2026-12-03 复盘修复，曾取到 2003 年陈旧行）。
     - 数据缺失返回 (None, None, None)：净现比加分记 0（不给满分）、不打现金流恶化标。
     """
     if cash_df is None or cash_df.empty:
         return None, None, None
     try:
-        row = cash_df.iloc[-1]
-        ocf = pd.to_numeric(row.get("NETCASH_OPERATE"), errors="coerce")
-        np_ = pd.to_numeric(row.get("NETPROFIT"), errors="coerce")
-        capex = pd.to_numeric(row.get("CONSTRUCT_LONG_ASSET"), errors="coerce")
-        div_paid = pd.to_numeric(row.get("DIV_PAY"), errors="coerce")
+        df = cash_df.copy()
+        if "REPORT_DATE" in df.columns:
+            df = df.sort_values("REPORT_DATE")
+        ocf_to_np = fcf_cover = payout_ratio = None
+        # 从最新报告期向前找首个可算的行（最新报告期字段缺失时不降级到陈旧行）
+        for _, row in reversed(list(df.iterrows())):
+            ocf = pd.to_numeric(row.get("NETCASH_OPERATE"), errors="coerce")
+            np_ = pd.to_numeric(row.get("NETPROFIT"), errors="coerce")
+            capex = pd.to_numeric(row.get("CONSTRUCT_LONG_ASSET"), errors="coerce")
+            div_paid = pd.to_numeric(row.get("DIV_PAY"), errors="coerce")
 
-        ocf_to_np = None
-        if ocf is not None and np_ is not None and np_ > 0:
-            ocf_to_np = round(float(ocf) / float(np_), 2)
-        if ocf_to_np is None:
-            # baostock 备用源口径：只提供比率 CFOToNP（经营现金流净额÷净利润），
-            # 原始金额不可得，FCF 覆盖倍数保持 None（保守降级）
-            cfo = pd.to_numeric(row.get("CFOToNP"), errors="coerce")
-            if pd.notna(cfo):
-                ocf_to_np = round(float(cfo), 2)
-        fcf_cover = None
-        if ocf is not None and capex is not None and div_paid is not None and div_paid > 0:
-            fcf_cover = round((float(ocf) - float(capex)) / float(div_paid), 2)
-        payout_ratio = None
-        if np_ is not None and np_ > 0 and div_paid is not None and div_paid > 0:
-            payout_ratio = round(float(div_paid) / float(np_) * 100, 2)
+            if ocf_to_np is None:
+                if pd.notna(ocf) and pd.notna(np_) and np_ > 0:
+                    ocf_to_np = round(float(ocf) / float(np_), 2)
+                if ocf_to_np is None:
+                    # baostock 备用源口径：只提供比率 CFOToNP（经营现金流净额÷净利润），
+                    # 原始金额不可得，FCF 覆盖倍数保持 None（保守降级）
+                    cfo = pd.to_numeric(row.get("CFOToNP"), errors="coerce")
+                    if pd.notna(cfo):
+                        ocf_to_np = round(float(cfo), 2)
+            if fcf_cover is None and pd.notna(ocf) and pd.notna(capex) \
+                    and pd.notna(div_paid) and div_paid > 0:
+                fcf_cover = round((float(ocf) - float(capex)) / float(div_paid), 2)
+            if payout_ratio is None and pd.notna(np_) and np_ > 0 \
+                    and pd.notna(div_paid) and div_paid > 0:
+                payout_ratio = round(float(div_paid) / float(np_) * 100, 2)
+            if ocf_to_np is not None and fcf_cover is not None and payout_ratio is not None:
+                break
         return ocf_to_np, fcf_cover, payout_ratio
     except Exception:
         return None, None, None

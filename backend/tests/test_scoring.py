@@ -33,8 +33,9 @@ def _m(**kw) -> Metrics:
 
 # ---------- 参数化校验 ----------
 
-def test_bonus_max_is_105():
-    assert bonus_max(PARAMS) == 105, "加分项上限合计必须为105"
+def test_bonus_max_is_103():
+    """加分项上限：12-02 剔伪重构后 PE/换手已删，当前配置合计 103。"""
+    assert bonus_max(PARAMS) == 103, "加分项上限合计必须为103"
 
 
 def test_gate_change_via_config():
@@ -57,9 +58,9 @@ def test_full_pass_stock():
     pool, _ = classify(m, gates, PARAMS)
     assert all(gates.values())
     assert pool == POOL_ZANGU
-    # 基础75（股息16+分红增长8+分红率6+ROE 6+PB7+PE6+换手4+央企9+行业10+买点3）
-    # + PB历史低位5 = 80
-    assert score["total"] == 80
+    # 股息12+分红增长6+分红率6+ROE6+PB6+央企2+行业3+买点2+盈利成长5 = 48
+    # + PB历史低位5 = 53；净现比/FCF/连续分红为银行豁免或缺失，不计分不占上限
+    assert score["total"] == 53
     assert score["detail"]["PB历史低位"] == 5
 
 
@@ -189,10 +190,11 @@ def test_position_advice():
 # ---------- 数据缺失时的行为（防筛选失真） ----------
 
 def test_cashflow_missing_conservative():
-    """现金流数据缺失：净现比加分记 0（不给满分），且不打现金流恶化标。"""
+    """现金流数据缺失：银行豁免（不计分不占上限，缺失≠0分），且不打现金流恶化标。"""
     m = _m(ocf_to_np=None)
     score = total_score(m, PARAMS)
-    assert score["detail"]["净现比"] == 0
+    assert score["detail"].get("净现比") is None   # 银行豁免：该项不出现在明细
+    assert score["bonus_max"] == bonus_max(PARAMS, m)
     tags, _ = build_tags(m, PARAMS)
     assert "现金流恶化" not in tags
 
@@ -207,20 +209,20 @@ def test_cashflow_bad_deduct_config():
 
 
 def test_cashflow_metrics_nan_cleaner():
-    """cleaner.cashflow_metrics 对空表/NaN 全量降级为 (None, None)。"""
+    """cleaner.cashflow_metrics 对空表/NaN 全量降级为 (None, None, None)。"""
     from app.cleaner import cashflow_metrics
     import pandas as pd
-    assert cashflow_metrics(pd.DataFrame()) == (None, None)
-    assert cashflow_metrics(None) == (None, None)
+    assert cashflow_metrics(pd.DataFrame()) == (None, None, None)
+    assert cashflow_metrics(None) == (None, None, None)
     bad = pd.DataFrame({"NETCASH_OPERATE": [None], "NETPROFIT": [None],
                         "CONSTRUCT_LONG_ASSET": [None], "DIV_PAY": [None]})
-    assert cashflow_metrics(bad) == (None, None)
+    assert cashflow_metrics(bad) == (None, None, None)
 
 
 def test_cashflow_metrics_normal():
-    """正常现金流数据：净现比与 FCF 覆盖计算正确。"""
+    """正常现金流数据：净现比、FCF 覆盖与分红率计算正确。"""
     from app.cleaner import cashflow_metrics
     import pandas as pd
     df = pd.DataFrame({"NETCASH_OPERATE": [1000.0], "NETPROFIT": [800.0],
                        "CONSTRUCT_LONG_ASSET": [200.0], "DIV_PAY": [500.0]})
-    assert cashflow_metrics(df) == (1.25, 1.6)
+    assert cashflow_metrics(df) == (1.25, 1.6, 62.5)

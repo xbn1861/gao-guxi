@@ -76,6 +76,15 @@ def validate_df(kind: str, df: pd.DataFrame):
         if dates.duplicated().any():
             issues.append("日期存在重复")
 
+    # 数据陈旧门禁：财务/现金流的最新报告期超过 3 年 → 数据陈旧或行序异常，拒绝落盘
+    # （现金流行序缺陷 2026-12-03 复盘：曾以倒序缓存取到 2003 年的行）
+    if kind in ("financial", "cashflow"):
+        dcol = "报告期" if kind == "financial" else "REPORT_DATE"
+        if dcol in df.columns:
+            latest = pd.to_datetime(df[dcol], errors="coerce").dropna().max()
+            if pd.notna(latest) and latest < pd.Timestamp.now() - pd.Timedelta(days=3 * 365):
+                issues.append(f"最新报告期 {latest:%Y-%m-%d} 超过 3 年")
+
     # 脏值门禁：布尔占位/百分号字符串/中文单位数字一律拒绝落盘
     # （正常链路已在 sanitize_df 清洗掉；走到这里还有 = 绕过了写入门禁，宁拒不写）
     n_bool = n_pct = 0

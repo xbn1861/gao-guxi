@@ -91,10 +91,20 @@ def eval_condition(m, field: str, op: str, value) -> bool:
 
 # ---------- 规则引擎消费的高层接口 ----------
 
+def _exempted(item: dict, m) -> bool:
+    """缺失即豁免：豁免字段（exempt_if，如银行缺现金流量表口径）为 None 时，
+    该加分项不计分也不占 bonus_max 上限（缺失≠0 分，是不适用）。"""
+    ex = item.get("exempt_if")
+    return bool(ex) and m is not None and bool(getattr(m, ex, False)) \
+        and get_field(m, item["field"]) is None
+
+
 def compute_bonus(m, params: dict) -> dict:
     """按 bonus 配置逐项打分，返回 {标签: 得分}。"""
     detail = {}
     for item in params["bonus"]:
+        if _exempted(item, m):
+            continue
         if item["type"] == "tiers":
             s = evaluate_tiers(get_field(m, item["field"]), item["tiers"],
                                item.get("direction", "higher"), item.get("min_value"))
@@ -133,10 +143,12 @@ def check_gates(m, params: dict) -> dict:
     return gates
 
 
-def bonus_max(params: dict) -> int:
-    """加分项总分上限（用于展示与校验）。"""
+def bonus_max(params: dict, m=None) -> int:
+    """加分项总分上限（用于展示与校验）；豁免项（m 提供时）不计入上限。"""
     total = 0
     for item in params["bonus"]:
+        if _exempted(item, m):
+            continue
         if item["type"] == "tiers":
             total += max(s for _, s in item["tiers"])
         elif item["type"] == "bool":
