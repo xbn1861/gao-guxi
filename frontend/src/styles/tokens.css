@@ -101,7 +101,9 @@ html, body {
 }
 .segmented button {
   border-radius: 9999px;
-  padding: 5px 14px;
+  padding: 5px 12px;
+  min-width: 76px;
+  text-align: center;
   font-size: 13px;
   color: var(--gray);
   white-space: nowrap;

@@ -12,10 +12,10 @@ defineEmits(['select'])
 const sortKey = ref('score_total')
 const sortDir = ref(-1)          // -1 降序（默认分数降序），1 升序
 
-/* 排名列表头：跟随 rank_basis（overall_fallback = 行业映射未生效的全体排名） */
-const rankLabel = computed(() => {
+/* 排名口径：rank_basis（overall_fallback = 行业映射未生效的全体排名）仅写入 title 提示 */
+const rankTitle = computed(() => {
   const basis = props.rows[0]?.rank_basis
-  return basis && basis !== 'overall_fallback' ? '组内排名' : '全体排名(行业未知)'
+  return basis && basis !== 'overall_fallback' ? '组内排名（行业分组已生效）' : '排名（行业映射恢复前为全体排名）'
 })
 
 const COLUMNS = [
@@ -97,7 +97,7 @@ const view = computed(() => {
       <table class="w-full min-w-[860px] border-collapse text-sm">
         <thead>
           <tr class="text-terminal-gray">
-            <th class="px-2 py-2 text-left font-normal">{{ rankLabel }}</th>
+            <th class="px-2 py-2 text-left font-normal" :title="rankTitle">排名</th>
             <th class="px-2 py-2 text-left font-normal">代码/名称</th>
             <th
               v-for="c in COLUMNS"

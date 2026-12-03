@@ -17,7 +17,7 @@ const POS_TABS = [
   { key: '全部' },
   { key: '从容分批', test: v => v != null && v <= 40 },
   { key: '持有观察', test: v => v != null && v > 40 && v < 90 },
-  { key: '等回调', test: v => v != null && v >= 90 },
+  { key: '等回调', label: '等待回调', test: v => v != null && v >= 90 },
 ]
 
 /** 池别 + 价格位置双重过滤后的表格行 */
@@ -34,7 +34,13 @@ const posCount = (t) => {
   return t.test ? base.filter(r => t.test(r.price_position)).length : base.length
 }
 
-const POOL_TABS = ['全部', '攒股池', '差一点·等达标', '优质公司·等好价', '未入池']
+const POOL_TABS = [
+  { key: '全部', label: '全部' },
+  { key: '攒股池', label: '攒股池' },
+  { key: '差一点·等达标', label: '差点达标' },
+  { key: '优质公司·等好价', label: '优质等价' },
+  { key: '未入池', label: '尚未入池' },
+]
 
 const poolCount = (t) => (t === '全部' ? state.rows.length : state.rows.filter(r => r.pool === t).length)
 
@@ -92,25 +98,25 @@ onMounted(() => load())
       <!-- 筛选区：iOS 分段控件，池别 + 价格位置两行 -->
       <div class="card mb-5 space-y-3 p-4">
         <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <span class="w-16 shrink-0 text-xs font-medium text-terminal-gray">池别</span>
+          <span class="w-20 shrink-0 text-xs font-medium text-terminal-gray">所属池别</span>
           <div class="segmented">
             <button
               v-for="t in POOL_TABS"
-              :key="t"
-              :class="pool === t ? 'on' : ''"
-              @click="pool = t"
-            >{{ t }}<span class="seg-count">{{ poolCount(t) }}</span></button>
+              :key="t.key"
+              :class="pool === t.key ? 'on' : ''"
+              @click="pool = t.key"
+            >{{ t.label }}<span class="seg-count">{{ poolCount(t.key) }}</span></button>
           </div>
         </div>
         <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <span class="w-16 shrink-0 text-xs font-medium text-terminal-gray">价格位置</span>
+          <span class="w-20 shrink-0 text-xs font-medium text-terminal-gray">价格位置</span>
           <div class="segmented">
             <button
               v-for="t in POS_TABS"
               :key="t.key"
               :class="pos === t.key ? 'on' : ''"
               @click="pos = t.key"
-            >{{ t.key }}<span class="seg-count">{{ posCount(t) }}</span></button>
+            >{{ t.label || t.key }}<span class="seg-count">{{ posCount(t) }}</span></button>
           </div>
         </div>
       </div>
