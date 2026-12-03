@@ -145,9 +145,9 @@ def growth_metrics(r, fin_df, div_df, gcfg) -> dict:
 def growth_gate_pass(g: dict, gcfg: dict) -> tuple:
     """硬门槛判定 → (是否通过, 未通过原因列表)。缺失≠误杀：股息/扣非数据缺失放行+标记。"""
     fails = []
-    # 1. 股息门槛：近3年每年股息率均≥3%；数据缺失放行+标记
+    # 1. 股息门槛：近3年每年股息率均≥3%；数据缺失=无法验证高股息（定义性门槛）→ 出局
     if g["div_data_missing"]:
-        fails.append("股息数据缺失(放行)")
+        fails.append("股息数据缺失")
     elif len(g["div_yields_3y"]) < 3 or any(
             v < g.get("div_yield_min", 3.0) for v in g["div_yields_3y"]):
         fails.append("股息率某年<3%")

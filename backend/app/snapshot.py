@@ -529,6 +529,7 @@ def build_snapshot(trade_day: date = None, save: bool = True) -> pd.DataFrame:
 
     df = pd.DataFrame(rows)
     df.attrs["pe_source"] = pe_source
+    df.attrs["spot"] = spot  # 全市场快照引用（成长池海选复用，不二次拉取）
     if vg.get("enabled", False):
         log.info("价值白马硬门槛剔除 %d 只，入表 %d 只", skipped, len(df))
     if not df.empty:

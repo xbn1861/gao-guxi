@@ -68,10 +68,10 @@ def test_div_yield_one_year_below_excluded():
     assert not ok and "股息率某年<3%" in fails
 
 
-def test_div_data_missing_passes_with_flag():
-    # 缺失≠误杀：股息数据缺失放行+标记
+def test_div_data_missing_excluded():
+    # 高股息是定义性门槛：股息数据缺失=无法验证 → 出局（与收息池"缺失=无分红"同口径）
     ok, fails = growth_gate_pass(_g(div_yields_3y=[], div_data_missing=True), GCFG)
-    assert ok and "股息数据缺失(放行)" in fails
+    assert not ok and "股息数据缺失" in fails
 
 
 def test_growth_score_denominator_skips_missing():

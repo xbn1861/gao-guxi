@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import DisclaimerBar from '../components/DisclaimerBar.vue'
+import GrowthTable from '../components/GrowthTable.vue'
 import SnapshotTable from '../components/SnapshotTable.vue'
 import StockDrawer from '../components/StockDrawer.vue'
 import TopBar from '../components/TopBar.vue'
@@ -8,6 +9,7 @@ import { useSnapshot } from '../composables/useSnapshot'
 
 const { state, load } = useSnapshot()
 
+const strategy = ref('收息池')   // 双策略切换：收息池（求稳）/ 成长池（求进）
 const pool = ref('全部')       // 池别过滤
 const pos = ref('全部')        // 价格位置过滤
 const selected = ref(null)     // 抽屉选中的行
@@ -88,6 +90,19 @@ onMounted(() => load())
         </div>
       </section>
 
+      <!-- 策略切换：收息池（求稳）/ 成长池（求进），两套标准分开筛选、分开排名 -->
+      <div class="mb-4 flex justify-center pt-2">
+        <div class="segmented">
+          <button :class="strategy === '收息池' ? 'on' : ''" @click="strategy = '收息池'">
+            🛟 收息池<span class="seg-count">{{ stats.total }}</span>
+          </button>
+          <button :class="strategy === '成长池' ? 'on' : ''" @click="strategy = '成长池'">
+            🚀 成长池<span class="seg-count">{{ state.growth?.passed?.length ?? 0 }}</span>
+          </button>
+        </div>
+      </div>
+
+      <template v-if="strategy === '收息池'">
       <p v-if="fetchFailed" class="mb-4 rounded-2xl border border-terminal-red px-4 py-3 text-sm text-terminal-red">
         ⚠ 今日数据拉取失败，请稍后再试
         <span v-if="state.error" class="ml-2 text-xs opacity-70">{{ state.error }}</span>
@@ -120,6 +135,11 @@ onMounted(() => load())
       </div>
 
       <SnapshotTable :rows="visible" @select="selected = $event" />
+      </template>
+
+      <template v-else>
+        <GrowthTable :growth="state.growth" />
+      </template>
     </main>
 
     <DisclaimerBar

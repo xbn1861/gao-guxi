@@ -31,6 +31,7 @@ export function useSnapshot() {
     teny: null,          // 10Y 国债收益率 %
     bonusMax: 105,
     paramsVersion: null,
+    growth: { passed: [], near_miss: [], candidates: 0 },  // 成长池（双策略并行）
     loading: false,
     error: null,
   })
@@ -47,6 +48,8 @@ export function useSnapshot() {
       state.teny = data.teny_yield ?? null
       state.bonusMax = data.bonus_max || 105
       state.paramsVersion = data.params_version || null
+      state.growth = data.growth && typeof data.growth === 'object'
+        ? data.growth : { passed: [], near_miss: [], candidates: 0 }
       if (data.status === 'error') {
         state.error = data.error || '今日数据拉取失败'
       }

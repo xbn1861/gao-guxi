@@ -412,27 +412,6 @@
       "revenue_cagr_threshold": -5.0,
       "revenue_decline_pct": 5.0
     },
-    "growth": {
-      "enabled": true,
-      "pe_max": 20.0,
-      "pb_max": 2.5,
-      "amount_min": 5000000.0,
-      "div_yield_min": 3.0,
-      "np_cagr_min": 10.0,
-      "np_yoy_positive": true,
-      "latest_q_yoy_positive": true,
-      "revenue_cagr_min": 0.0,
-      "deduct_ratio_min": 0.7,
-      "min_np": 1.0,
-      "peg_max": 1.5,
-      "score": {
-        "div_stability": { "ratio_high": 0.8, "ratio_mid": 0.6 },
-        "quality_high_ratio": 0.9,
-        "peg_full": 1.0,
-        "bonus_cont_div": 3,
-        "bonus_deduct_cagr": 2
-      }
-    },
     "require_ocf_cover_div": true,
     "ocf_cover_div_years": 3
   },
@@ -496,5 +475,29 @@
     "_comment_gate_ver_date": "阶段6：快照口径版本分界日（此前 pre_stage1，此后 stage1_plus：PE上限/覆盖约束/流动性过滤上线）；跨版本出池原因不可直接比较"
   },
   "bonus_max_grouped": true,
-  "bonus_max_grouped_comment": "阶段6拍板：bonus_max 分组化——银保组（is_bank，剔除FCF覆盖12+净现比13）按实际可达78计组内归一化分；false回滚为全局103"
+  "bonus_max_grouped_comment": "阶段6拍板：bonus_max 分组化——银保组（is_bank，剔除FCF覆盖12+净现比13）按实际可达78计组内归一化分；false回滚为全局103",
+  "growth": {
+    "enabled": true,
+    "pe_max": 20.0,
+    "pb_max": 2.5,
+    "amount_min": 5000000.0,
+    "div_yield_min": 3.0,
+    "np_cagr_min": 10.0,
+    "np_yoy_positive": true,
+    "latest_q_yoy_positive": true,
+    "revenue_cagr_min": 0.0,
+    "deduct_ratio_min": 0.7,
+    "min_np": 1.0,
+    "peg_max": 1.5,
+    "score": {
+      "div_stability": {
+        "ratio_high": 0.8,
+        "ratio_mid": 0.6
+      },
+      "quality_high_ratio": 0.9,
+      "peg_full": 1.0,
+      "bonus_cont_div": 3,
+      "bonus_deduct_cagr": 2
+    }
+  }
 }

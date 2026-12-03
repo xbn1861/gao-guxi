@@ -72,6 +72,15 @@ def _json_field(v, default):
     return v
 
 
+def _clean_deep(v):
+    """递归清洗：numpy 标量/NaN → JSON 安全原生值（成长池嵌套结构用）。"""
+    if isinstance(v, dict):
+        return {k: _clean_deep(x) for k, x in v.items()}
+    if isinstance(v, (list, tuple)):
+        return [_clean_deep(x) for x in v]
+    return _clean(v)
+
+
 def apply_truncate(raw: list, cap: int) -> tuple:
     """「80只」截断规则：硬门槛达标数 > cap 时按综合分（须已排序）取前 cap 并标记。
 
@@ -179,6 +188,7 @@ def main() -> None:
             raw = demo_snapshot_rows(params, teny)
             raw.sort(key=lambda x: x["score_total"], reverse=True)
             pe_source, source_mixed = "", False
+            growth_data = None  # demo 离线，无成长池
         else:
             from app.fetcher import fetch_10y_yield
             teny = fetch_10y_yield(params.get("display", {}).get("teny_fallback", 2.0))
@@ -194,6 +204,18 @@ def main() -> None:
                 pass
             source_mixed = bool(prev_pe_source and pe_source
                                 and prev_pe_source != pe_source)
+            # 成长池（高股息+成长性，独立筛选/排名，不与收息池混算）
+            growth_data = None
+            try:
+                from app.growth import build_growth_pool
+                spot_df = snap_df.attrs.get("spot")
+                gp = build_growth_pool(spot_df, params, None, None)
+                growth_data = _clean_deep(gp)
+                logging.info("成长池 %d 只（海选 %d，差点达标 %d）",
+                             len(gp["passed"]), gp["candidates"], len(gp["near_miss"]))
+            except Exception as e:
+                logging.warning("成长池生成失败: %s", e)
+                growth_data = None
 
         # 「80只」三口径：hard_gate_pass=***；
         # truncate_cap=分数截断上限；final_list=最终入表数（截断后自然浮动不凑数）
@@ -220,6 +242,7 @@ def main() -> None:
             "hard_gate_pass_count": hard_gate_pass_count,
             "final_list_count": final_list_count,
             "industry_unknown_count": sum(1 for row in data_rows if row["industry_unknown"]),
+            "growth": growth_data,
             "rows": data_rows,
         }
         logging.info("共 %d 行候选", len(data["rows"]))
