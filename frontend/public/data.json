@@ -1,7 +1,7 @@
 {
  "status": "ok",
  "date": "2026-12-03",
- "generated_at": "2026-12-03 22:33:54",
+ "generated_at": "2026-12-03 22:43:54",
  "source": "live",
  "teny_yield": 1.5578,
  "params_version": "2.4",
@@ -870,6 +870,51 @@
   ],
   "near_miss": [
    {
+    "symbol": "600066",
+    "name": "宇通客车",
+    "industry": "汽车整车",
+    "close": 31.05,
+    "pe": 12.62,
+    "pb": 4.81,
+    "roe_3y": [
+     12.97,
+     30.94,
+     38.03
+    ],
+    "roe_data_missing": false,
+    "revenue_cagr_3y": 23.77,
+    "np_cagr_3y": 74.83,
+    "ded_cagr_3y": 79.91,
+    "ded_ratio_median": 0.825,
+    "ded_data_missing": false,
+    "ocf_ratio_median": 1.753,
+    "ocf_data_missing": false,
+    "cont_div_years": 27,
+    "div_data_missing": false,
+    "payout_median": 79.68,
+    "div_yield_avg": 4.16,
+    "np_negative": false,
+    "rev_deep_decline": false,
+    "financial_data_missing": false,
+    "score": 80,
+    "denominator": 90.0,
+    "detail": {
+     "ROE水平与稳定性": 20,
+     "盈利质量": 15,
+     "成长稳健性": 15,
+     "分红持续性": 15,
+     "估值合理性": 15,
+     "股息水平": 10
+    },
+    "bonus": 0,
+    "fails": [
+     "某年ROE<15%",
+     "分红率超30~70%"
+    ],
+    "gate_pass": false,
+    "fail_cnt": 2
+   },
+   {
     "symbol": "601601",
     "name": "中国太保",
     "industry": "保险",
@@ -1270,49 +1315,6 @@
     ],
     "gate_pass": false,
     "fail_cnt": 2
-   },
-   {
-    "symbol": "600066",
-    "name": "宇通客车",
-    "industry": "汽车整车",
-    "close": 31.05,
-    "pe": 12.62,
-    "pb": 4.81,
-    "roe_3y": [
-     12.97,
-     30.94,
-     38.03
-    ],
-    "roe_data_missing": false,
-    "revenue_cagr_3y": 23.77,
-    "np_cagr_3y": 74.83,
-    "ded_cagr_3y": 79.91,
-    "ded_ratio_median": 0.825,
-    "ded_data_missing": false,
-    "ocf_ratio_median": 1.753,
-    "ocf_data_missing": false,
-    "cont_div_years": 0,
-    "div_data_missing": true,
-    "payout_median": null,
-    "div_yield_avg": null,
-    "np_negative": false,
-    "rev_deep_decline": false,
-    "financial_data_missing": false,
-    "score": 60,
-    "denominator": 65.0,
-    "detail": {
-     "ROE水平与稳定性": 20,
-     "盈利质量": 15,
-     "成长稳健性": 15,
-     "估值合理性": 15
-    },
-    "bonus": 0,
-    "fails": [
-     "某年ROE<15%",
-     "分红数据缺失(放行)"
-    ],
-    "gate_pass": false,
-    "fail_cnt": 1
    }
   ],
   "pending_div": [],

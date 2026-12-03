@@ -205,30 +205,50 @@ def main() -> None:
                 pass
             source_mixed = bool(prev_pe_source and pe_source
                                 and prev_pe_source != pe_source)
-            # 成长池（高股息+成长性，独立筛选/排名，不与收息池混算）
-            growth_data = None
+            # 成长池（高股息+成长性，独立筛选/排名，不与收息池混算）+
+            # 质量白马池（ROE+盈利质量）：首跑出池 → 候选缓存增量填充（TTL，~20只限流友好）→ 重筛
+            growth_data, quality_data = None, None
             try:
                 from app.growth import build_growth_pool
+                from app.quality import build_quality_pool
                 spot_df = snap_df.attrs.get("spot")
                 gp = build_growth_pool(spot_df, params, None, None)
-                growth_data = _clean_deep(gp)
-                logging.info("成长池 %d 只（海选 %d，差点达标 %d）",
-                             len(gp["passed"]), gp["candidates"], len(gp["near_miss"]))
-            except Exception as e:
-                logging.warning("成长池生成失败: %s", e)
-                growth_data = None
-
-            # 质量白马池（ROE+盈利质量，独立筛选/排名，不与收息/成长混算）
-            quality_data = None
-            try:
-                from app.quality import build_quality_pool
                 qp = build_quality_pool(spot_df, params)
+                # 候选缓存增量填充：入池+待补+差点达标 ~20只，财务/分红为季度数据 TTL 5 天
+                cand_syms = sorted({r["symbol"] for pool in (gp, qp) if pool
+                                    for r in pool.get("passed", []) + pool.get("near_miss", [])
+                                    + pool.get("pending_div", [])})
+                if cand_syms:
+                    import random
+                    import time as _time
+                    from app import cache as _cache
+                    from app.fetcher import fetch_dividend, fetch_financial
+                    logging.info("三池候选缓存增量填充 %d 只", len(cand_syms))
+                    miss = 0
+                    for sym in cand_syms:
+                        try:
+                            _cache.get_df("financial", sym,
+                                          lambda s=sym: fetch_financial(s)[0], 5)
+                            _cache.get_df("dividend", sym,
+                                          lambda s=sym: fetch_dividend(s)[0], 5)
+                            miss = 0
+                        except Exception as e:
+                            miss += 1
+                            logging.warning("候选缓存增量[%s] 失败: %s", sym, e)
+                            if miss >= 3:
+                                logging.warning("连续 3 次失败 → 失败即停，剩余候选明日再补")
+                                break
+                        _time.sleep(random.uniform(1.0, 2.0))
+                    gp = build_growth_pool(spot_df, params, None, None)
+                    qp = build_quality_pool(spot_df, params)
+                growth_data = _clean_deep(gp)
                 quality_data = _clean_deep(qp)
-                logging.info("质量白马池 %d 只（海选 %d，差点达标 %d）",
-                             len(qp["passed"]), qp["candidates"], len(qp["near_miss"]))
+                logging.info("成长池 %d 只（海选 %d）· 质量白马池 %d 只（海选 %d）",
+                             len(gp["passed"]), gp["candidates"],
+                             len(qp["passed"]), qp["candidates"])
             except Exception as e:
-                logging.warning("质量白马池生成失败: %s", e)
-                quality_data = None
+                logging.warning("成长/质量池生成失败: %s", e)
+                growth_data, quality_data = None, None
 
         # 「80只」三口径：hard_gate_pass=***；
         # truncate_cap=分数截断上限；final_list=最终入表数（截断后自然浮动不凑数）
