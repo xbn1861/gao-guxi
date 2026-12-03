@@ -30,7 +30,7 @@
    ▼ 80 只入表打分
 ```
 
-> 连续分红年数：双源可用取 **min（保守）**，仅单源标 `cont_div_single_source`（可选降权，`single_source_deduct` 默认 0）；映射覆盖率低于 95% 告警，映射外候选用 `scrape_cont_div_web.py --backfill` 抽样回捞（2026-12-03 影响面分析：取 min 出池 0 只）。
+> 连续分红年数：双源可用取 **min（保守）**，仅单源标 `cont_div_single_source`（可选降权，`single_source_deduct` 默认 0 = 临时观察值，基于 2026-12-03 影响面出池 0 只，**待观察**）；映射覆盖率低于 95% 告警，映射外候选用 `scrape_cont_div_web.py --backfill` 抽样回捞（2026-12-03 影响面分析：取 min 出池 0 只）。
 >
 > **可持续股息率口径**：近3年现金分红中位数（不可得时近3年最低）÷ 当前总市值，门槛 ≥4%（`value_gate.sustainable_yield_min`）；原单年股息率保留展示（`yield_basis` 字段标注口径）。**未剔除特别分红**（数据不可得）：特别分红年份会抬高/压低中位数，疑似特别分红（单年分红率>100% 或 分红同比>100%）已打标 `div_anomaly` 展示，不作为硬门槛。
 >

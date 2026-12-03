@@ -1,6 +1,6 @@
 {
  "version": "2.3",
- "description": "攒股收息策略参数：所有门槛/权重/阈值集中于此，修改后无需改代码，重跑即生效；cache 段为数据缓存 TTL（天）。参数注释：value_gate.sustainable_yield_min=可持续股息率门槛(近3年分红中位数或最低/当前总市值)；sustainable_years=统计窗口；sustainable_mode=median主口径/min保守口径；cont_merge=连续分红双源合并(min保守/max)；single_source_deduct=单源连续分红降权(默认0只标记)；mapping_coverage_warn=映射覆盖率告警阈值；prefilter.pe_max=PE_TTM上限(银保用pe_max_fi)；coverage_min=覆盖约束(近3年OCF或FCF/分红中位数,银保豁免)；payout_min/payout_max已降为评分项(bonus.payout_ratio)不再硬卡；vetoes.suspicious_special_dividend=疑似特别分红标记(仅展示不设硬门槛)",
+ "description": "攒股收息策略参数：所有门槛/权重/阈值集中于此，修改后无需改代码，重跑即生效；cache 段为数据缓存 TTL（天）。参数注释：value_gate.sustainable_yield_min=可持续股息率门槛(近3年分红中位数或最低/当前总市值)；sustainable_years=统计窗口；sustainable_mode=median主口径/min保守口径；cont_merge=连续分红双源合并(min保守/max)；single_source_deduct=单源连续分红降权(默认0=临时观察值，基于2026-12-03影响面出池0只，待观察；若后续双源不一致扩大需重估)；mapping_coverage_warn=映射覆盖率告警阈值；prefilter.pe_max=PE_TTM上限(银保用pe_max_fi=30，行业分组经验值：银行PE中枢5~8、保险10~15，30为分组宽上限防误杀，非精确行业分位)；coverage_min=覆盖约束(近3年OCF或FCF/分红中位数,银保豁免)；payout_min/payout_max已降为评分项(bonus.payout_ratio)不再硬卡；vetoes.suspicious_special_dividend=疑似特别分红标记(仅展示不设硬门槛)",
  "gates": [
   {
    "key": "pb",
