@@ -124,6 +124,81 @@ def last_close(symbol: str):
         return None
 
 
+def div_sum(symbol: str, entry_date: str):
+    """入表以来每股现金分红合计（近似：以报告期近似除息时点）。
+
+    返回 (合计, 缓存是否存在)。分红缓存仅覆盖攒股池 80 只；出池但不在
+    80 只内的股票 → 缓存缺失，调用方计缺失比例。
+    """
+    try:
+        d = json.load(open(f"backend/cache/dividend/{symbol}.json"))
+    except Exception:
+        return None, False
+    total = 0.0
+    for row in d.get("rows", []):
+        rp = str(row.get("报告期", ""))[:10]
+        if rp >= entry_date:
+            try:
+                total += float(row.get("现金分红-现金分红比例") or 0)
+            except (TypeError, ValueError):
+                pass
+    return total, True
+
+
+def total_return(symbol: str, entry_date: str, p: dict):
+    """近似总回报 = (现价 - 入表收盘 + Σ每股分红) / 入表收盘 - 双边成本。
+
+    近似公式（非精确分红再投资）：分红按报告期一次性加回、不复利，
+    相对真实再投资**低估**收益（持有期短则偏差小）；报告期为除息时点
+    的近似。成本 = cost_buy_pct + cost_sell_pct（参数）。
+    返回 (总回报%, 分红缓存是否存在)。
+    """
+    c0, c1 = close_on(symbol, entry_date), last_close(symbol)
+    if not (c0 and c1 and c0 > 0):
+        return None, True
+    div, has_cache = div_sum(symbol, entry_date)
+    div = div or 0.0
+    cost = float(p.get("review", {}).get("cost_buy_pct", 0.0003)) + \
+        float(p.get("review", {}).get("cost_sell_pct", 0.0008))
+    return ((c1 - c0 + div) / c0 - cost) * 100, has_cache
+
+
+def max_drawdown(exits, p: dict):
+    """等权组合最大回撤（价格口径，未含分红复利；近似）。"""
+    curves = {}
+    for sym, e in exits.items():
+        try:
+            d = json.load(open(f"backend/cache/kline/{sym}.json"))
+        except Exception:
+            continue
+        rows = sorted((r for r in d.get("rows", [])
+                       if r.get("日期", "") >= e["entry_date"]),
+                      key=lambda r: r.get("日期", ""))
+        if not rows:
+            continue
+        base = rows[0].get("收盘")
+        try:
+            base = float(base)
+        except (TypeError, ValueError):
+            continue
+        if base <= 0:
+            continue
+        for r in rows:
+            try:
+                curves.setdefault(r["日期"], {})[sym] = float(r["收盘"]) / base
+            except (TypeError, ValueError):
+                pass
+    if not curves:
+        return None
+    mdd, peak = 0.0, 1.0
+    for day in sorted(curves):
+        vals = list(curves[day].values())
+        level = sum(vals) / len(vals)
+        peak = max(peak, level)
+        mdd = max(mdd, (peak - level) / peak)
+    return mdd * 100
+
+
 def write_sample_table(exits, today_rows, path: str = SAMPLE_TABLE):
     """回测样本表：入池/出池日期 + 近似出池原因（exit_reason_basis 显式标记）。"""
     with open(path, "w", newline="", encoding="utf-8") as f:
@@ -147,30 +222,53 @@ def main() -> int:
         print("历史快照中尚无攒股池记录")
         return 0
     write_sample_table(exits, today_rows)
+    params = _params()
     n_exit = sum(1 for e in exits.values() if e["exit_date"])
     print(f"快照 {len(snaps)} 份（{snaps[0][0]} → {snaps[-1][0]}），"
           f"历史入攒股池 {len(exits)} 只，其中已出池 {n_exit} 只"
           f"（出池原因为近似重算，样本表见 {SAMPLE_TABLE}）\n")
     print(f"{'代码':<8}{'名称':<10}{'首入日期':<12}{'出池日期':<12}"
-          f"{'入表收盘':>8}{'现价':>8}{'涨跌幅':>9}{'出池原因':>10}")
-    rets = []
+          f"{'入表收盘':>8}{'现价':>8}{'总回报':>9}{'出池原因':>10}")
+    rets, div_missing = [], 0
     for sym, e in sorted(exits.items(), key=lambda x: (x[1]["entry_date"], x[0])):
-        c0, c1 = close_on(sym, e["entry_date"]), last_close(sym)
         name = (today_rows.get(sym) or {}).get("name", "--")
-        if c0 and c1 and c0 > 0:
-            r = (c1 - c0) / c0 * 100
-            rets.append(r)
+        r, has_div = total_return(sym, e["entry_date"], params)
+        if not has_div:
+            div_missing += 1
+        if r is not None:
+            rets.append((sym, r, e))
             print(f"{sym:<8}{str(name):<10}{e['entry_date']:<12}"
-                  f"{e['exit_date'] or '--':<12}{c0:>8.2f}{c1:>8.2f}{r:>+8.2f}%"
+                  f"{e['exit_date'] or '--':<12}{'--':>8}{'--':>8}{r:>+9.2f}%"
                   f"{e['exit_reason']:>12}")
         else:
             print(f"{sym:<8}{str(name):<10}{e['entry_date']:<12}"
                   f"{e['exit_date'] or '--':<12}{'--':>8}{'--':>8}{'--':>9}"
                   f"{e['exit_reason']:>12}")
     if rets:
-        pos = sum(1 for r in rets if r > 0)
-        print(f"\n等权平均 {sum(rets)/len(rets):+.2f}% | 上涨 {pos}/{len(rets)}"
-              f" | 区间 {min(rets):+.2f}% ~ {max(rets):+.2f}%")
+        vals = [r for _, r, _ in rets]
+        pos = sum(1 for r in vals if r > 0)
+        # 基准降级：全样本等权内部对照（benchmark_basis="equal_weight_fallback"）
+        benchmark_basis = "equal_weight_fallback"
+        bench = sum(vals) / len(vals)
+        in_pool = [r for _, r, e in rets if e["exit_reason"] == "still_in_pool"]
+        exited = [r for _, r, e in rets if e["exit_reason"] != "still_in_pool"]
+        miss_ratio = div_missing / len(exits)
+        mdd = max_drawdown(exits, params)
+        print(f"\n[基准={benchmark_basis}（非沪深300/中证红利，仅为内部对照，"
+              f"指数基准挂账外源）]")
+        print(f"全样本等权 {bench:+.2f}% | 攒股池(在池)等权 "
+              f"{sum(in_pool)/len(in_pool):+.2f}%（{len(in_pool)}只）"
+              f" | 出池等权 {sum(exited)/len(exited):+.2f}%（{len(exited)}只）"
+              if in_pool and exited else "")
+        print(f"超额收益（攒股池-全样本）"
+              f" {sum(in_pool)/len(in_pool) - bench:+.2f}%（定性观察，非收益承诺）"
+              if in_pool else "")
+        print(f"上涨比例 {pos}/{len(vals)} | 区间 {min(vals):+.2f}% ~ {max(vals):+.2f}%"
+              f" | 组合最大回撤（价格口径近似）{mdd:.2f}%" if mdd is not None else "")
+        print(f"分红缓存缺失比例 {div_missing}/{len(exits)} = {miss_ratio:.0%}"
+              + ("（超过 div_missing_warn 阈值，分红近似分段：统计效力不足）"
+                 if miss_ratio > float(params.get("review", {}).get("div_missing_warn", 0.3))
+                 else ""))
     return 0
 
 
