@@ -95,7 +95,6 @@ frontend/public/data.json ──► 推送 gh-pages 分支 ──► GitHub Page
 ├── frontend/                      # Vue3 + Vite + TailwindCSS 纯静态前端
 │   ├── public/data.json           # ⭐ 每日自动生成的数据（构建时打进 dist）
 │   └── src/                       # 组件/数据层（fetch('/data.json')）
-├── data_static/*.csv              # 央企国企/区域银行静态名单
 └── docs/                          # 设计文档
 ```
 

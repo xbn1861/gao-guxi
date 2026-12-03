@@ -14,5 +14,4 @@ DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./gusi.db")
 REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
 
 # ---------- 路径 ----------
-STATIC_LIST_DIR = BASE_DIR / "data_static"          # 央企国企/区域银行静态名单
 PARAMS_PATH = os.getenv("STRATEGY_PARAMS_PATH")      # 策略参数覆盖路径

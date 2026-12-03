@@ -168,6 +168,21 @@ def build_snapshot(trade_day: date = None, save: bool = True) -> pd.DataFrame:
             log.info("连续分红网页映射 %d 条", len(web_cont))
         except Exception:
             web_cont = {}
+    # 拉取范围收缩（方案一 2026-12-03 南哥点单）：白马硬门槛要求连续分红≥10年，
+    # 盈慢网映射即该必要条件的权威名单——映射外的股票注定出局，不逐股拉取。
+    # 保底并集昨日入表名单，防止映射延迟导致漏拉。
+    prev_syms = set()
+    try:
+        prev = json.loads((ROOT / "frontend" / "public" / "data.json").read_text())
+        if prev.get("status") == "ok":
+            prev_syms = {str(r.get("symbol")).zfill(6) for r in prev.get("rows", [])}
+    except Exception:
+        pass
+    if web_cont:
+        allowed = {str(k).zfill(6) for k in web_cont} | prev_syms
+        before = len(cand)
+        cand = cand[cand["symbol"].astype(str).str.zfill(6).isin(allowed)]
+        log.info("拉取范围收缩（连续分红映射∪昨日入表）: %d -> %d 只", before, len(cand))
     for _, r in cand.iterrows():
         try:
             m = build_metrics(r, now, params)

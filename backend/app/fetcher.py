@@ -162,7 +162,15 @@ def fetch_hist(symbol: str, start: str, end: str, adjust: str = "qfq") -> pd.Dat
 
 def _div_east(symbol: str) -> pd.DataFrame:
     import akshare as ak
-    return _retry(ak.stock_fhps_detail_em, symbol=symbol)
+    df = _retry(ak.stock_fhps_detail_em, symbol=symbol)
+    if df is not None and not df.empty and "每股股利" not in df.columns:
+        # 东财新口径：「现金分红-现金分红比例」= 每10股派息(元) → 派生每股股利(元)
+        # （12-03 实测：缺此派生列整条分红源链被校验拒收，80 只全 miss）
+        ratio = df.get("现金分红-现金分红比例")
+        if ratio is not None:
+            df = df.copy()
+            df["每股股利"] = pd.to_numeric(ratio, errors="coerce") / 10.0
+    return df
 
 
 def _div_sina(symbol: str) -> pd.DataFrame:
@@ -293,13 +301,3 @@ def fetch_10y_yield(fallback: float = 2.0) -> float:
         return float(df.dropna(subset=["中国国债收益率10年"])["中国国债收益率10年"].iloc[-1])
     except Exception:
         return fallback
-
-
-def load_static_list(filename: str) -> set:
-    """加载静态名单（央企国企/区域银行），CSV 一列 symbol。"""
-    from .config import STATIC_LIST_DIR
-    path = STATIC_LIST_DIR / filename
-    if not path.exists():
-        return set()
-    df = pd.read_csv(path, dtype=str)
-    return set(df[df.columns[0]].str.strip())
