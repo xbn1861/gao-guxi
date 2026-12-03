@@ -150,6 +150,11 @@ def build_metrics(r: pd.Series, now: pd.Timestamp, params: dict) -> scoring.Metr
     np_growth_note = ng["note"]
     ocf_to_np_3y = cleaner.cash_quality_3y(cash_df, years=gy)
 
+    # PB 低位加分阻断原因（阶段3任务5）：条件不满足时显式标记，不静默
+    roe_3y_val = cleaner.roe_3y_avg(fin_df, now)
+    pb_bonus_blocked_reason = scoring.pb_bonus_block_reason(
+        pb_pct, roe_3y_val, div.get("div_yoy"), coverage_ocf, coverage_fcf, params)
+
     industry = str(r.get("industry", ""))
     return scoring.Metrics(
         symbol=symbol, name=str(r["name"]), industry=industry, close=price,
@@ -158,7 +163,7 @@ def build_metrics(r: pd.Series, now: pd.Timestamp, params: dict) -> scoring.Metr
         turnover=float(r["turnover"]) if pd.notna(r["turnover"]) else None,
         dividend_yield=div["dividend_yield"],
         div_yoy=div["div_yoy"],
-        roe_3y=cleaner.roe_3y_avg(fin_df, now),
+        roe_3y=roe_3y_val,
         debt_ratio=ratios["debt_ratio"],
         np_yoy=ratios["np_yoy"],
         ocf_to_np=ocf_to_np,
@@ -182,6 +187,7 @@ def build_metrics(r: pd.Series, now: pd.Timestamp, params: dict) -> scoring.Metr
         np_growth_basis=np_growth_basis,
         np_growth_note=np_growth_note,
         ocf_to_np_3y=ocf_to_np_3y,
+        pb_bonus_blocked_reason=pb_bonus_blocked_reason,
         data_date=cache.data_date(["dividend", "financial", "cashflow",
                                    "pb_hist", "kline"], symbol),
     )
@@ -392,6 +398,13 @@ def build_snapshot(trade_day: date = None, save: bool = True) -> pd.DataFrame:
                 "single_year_fallback" if m.dividend_yield is not None else None),
             "coverage_ocf": m.coverage_ocf,
             "coverage_fcf": m.coverage_fcf,
+            "div_growth_cagr": m.div_growth_cagr,
+            "div_growth_basis": m.div_growth_basis,
+            "np_growth_cagr": m.np_growth_cagr,
+            "np_growth_basis": m.np_growth_basis,
+            "np_growth_note": m.np_growth_note,
+            "ocf_to_np_3y": m.ocf_to_np_3y,
+            "pb_bonus_blocked_reason": m.pb_bonus_blocked_reason,
             "ocf_to_np": m.ocf_to_np,
             "price_position": m.price_position, "roe_3y": m.roe_3y,
             "data_date": m.data_date,

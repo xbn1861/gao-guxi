@@ -109,6 +109,7 @@ def row_to_dict(r: dict) -> dict:
         "np_growth_basis": _clean(r.get("np_growth_basis")),
         "np_growth_note": _clean(r.get("np_growth_note")),
         "ocf_to_np_3y": _clean(r.get("ocf_to_np_3y")),
+        "pb_bonus_blocked_reason": _clean(r.get("pb_bonus_blocked_reason")),
         "div_anomaly": bool(_clean(r.get("div_anomaly"), False)),
         "ocf_to_np": _clean(r.get("ocf_to_np")),
         "price_position": _clean(r.get("price_position")),

@@ -52,7 +52,50 @@ class Metrics:
     np_growth_basis: Optional[str] = None     # deduct_non_recurring / net_profit_fallback / single_year_fallback
     np_growth_note: Optional[str] = None      # 回退净利润时注明"未用扣非，受非经常性损益影响"
     ocf_to_np_3y: Optional[float] = None      # 近3年净现比中位数
+    pb_bonus_blocked_reason: Optional[str] = None  # PB低位加分被阻断的原因（不静默）
     data_date: Optional[str] = None           # 五类缓存中最旧的刷新日期（数据截至）
+
+
+def fundamentals_sound(roe_3y, div_yoy, coverage_ocf, coverage_fcf,
+                       params: dict) -> bool:
+    """基本面未恶化（标量版）：ROE 未低于阈值 ∩ 分红未降（有值时）∩ 覆盖未失守。
+
+    ROE 缺失 → False（位置不参与分类，低分位不得单独视为安全边际）；
+    分红/覆盖缺失不否定（ROE 为主确认）。
+    """
+    roe_min = float(params.get("position", {}).get(
+        "roe_min", params.get("display", {}).get("roe_gold", 10.0)))
+    if roe_3y is None or roe_3y < roe_min:
+        return False
+    if div_yoy is not None and div_yoy < 0:
+        return False
+    cov_min = float(params.get("value_gate", {}).get("coverage_min", 1.0))
+    covs = [c for c in (coverage_ocf, coverage_fcf) if c is not None]
+    if covs and max(covs) < cov_min:
+        return False
+    return True
+
+
+def pb_bonus_block_reason(pb_pct, roe_3y, div_yoy, coverage_ocf, coverage_fcf,
+                          params: dict):
+    """PB 低位加分阻断原因（任务5收尾）：条件不满足时显式标记，不静默。
+
+    返回原因字符串（加分被阻断）或 None（未阻断/位置缺失降级）。
+    """
+    rule = params.get("pb_percentile", {})
+    if pb_pct is None or pb_pct > rule.get("low_pct", 0.10):
+        return None
+    if not params.get("position", {}).get("position_require_fundamentals", True):
+        return None
+    if not fundamentals_sound(roe_3y, div_yoy, coverage_ocf, coverage_fcf, params):
+        roe_min = float(params.get("position", {}).get(
+            "roe_min", params.get("display", {}).get("roe_gold", 10.0)))
+        if roe_3y is None or roe_3y < roe_min:
+            return "ROE低于阈值或缺失"
+        if div_yoy is not None and div_yoy < 0:
+            return "分红下降"
+        return "覆盖失守"
+    return None
 
 
 def _fundamentals_sound(m: Metrics, params: dict) -> bool:
@@ -61,17 +104,8 @@ def _fundamentals_sound(m: Metrics, params: dict) -> bool:
     ROE 缺失 → False（位置不参与分类，低分位不得单独视为安全边际）；
     分红/覆盖缺失不否定（ROE 为主确认）。
     """
-    roe_min = float(params.get("position", {}).get(
-        "roe_min", params.get("display", {}).get("roe_gold", 10.0)))
-    if m.roe_3y is None or m.roe_3y < roe_min:
-        return False
-    if m.div_yoy is not None and m.div_yoy < 0:
-        return False
-    cov_min = float(params.get("value_gate", {}).get("coverage_min", 1.0))
-    covs = [c for c in (m.coverage_ocf, m.coverage_fcf) if c is not None]
-    if covs and max(covs) < cov_min:
-        return False
-    return True
+    return fundamentals_sound(m.roe_3y, m.div_yoy, m.coverage_ocf, m.coverage_fcf,
+                              params)
 
 
 def pb_percentile_bonus(m: Metrics, params: dict) -> int:
