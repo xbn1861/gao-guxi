@@ -173,3 +173,58 @@ def test_ocf_div_cover_3y_real_cache_changhong_huayi():
     div = _load_rows(div_p)
     r = cleaner.ocf_div_cover_3y(cash, div, years=3)
     assert r["ocf_med"] is not None and r["div_med"] is not None
+
+
+# ---- 任务3：净利成长营收一致性 ----
+
+import app.scoring as scoring  # noqa: E402
+
+PARAMS = {"stale_rule_mode": "replace", "deduct_cap": 20,
+          "growth_consistency": {"enabled": True, "penalty_factor": 0.5},
+          "coverage_stability": {"points": 6},
+          "bonus": [{"key": "np_yoy", "label": "盈利成长", "field": "np_yoy",
+                     "type": "tiers", "direction": "higher",
+                     "tiers": [[30, 10], [10, 8], [0, 5]]},
+                    {"key": "dividend_yield", "label": "股息",
+                     "field": "dividend_yield", "type": "tiers",
+                     "direction": "higher", "tiers": [[4.0, 6]]}],
+          "deductions": [], "vetoes": {}}
+
+
+def test_growth_consistency_halves_score():
+    # 净利CAGR>0 且 营收CAGR<0 → 盈利成长得分减半并标 revenue_declining
+    m = _m(np_growth_cagr=5.0, revenue_cagr_3y=-2.0, np_yoy=5.0)
+    out = scoring.total_score(m, PARAMS)
+    assert out["detail"]["盈利成长"] == 2.5
+    assert m.growth_quality_flag == "revenue_declining"
+
+
+def test_growth_consistency_ok_unchanged():
+    m = _m(np_growth_cagr=5.0, revenue_cagr_3y=2.0, np_yoy=5.0)
+    out = scoring.total_score(m, PARAMS)
+    assert out["detail"]["盈利成长"] == 5
+    assert m.growth_quality_flag is None
+
+
+def test_growth_consistency_revenue_missing_unchanged():
+    # 营收CAGR缺失 → 不校验、不减半
+    m = _m(np_growth_cagr=5.0, revenue_cagr_3y=None, np_yoy=5.0)
+    out = scoring.total_score(m, PARAMS)
+    assert out["detail"]["盈利成长"] == 5
+    assert m.growth_quality_flag is None
+
+
+def test_growth_consistency_np_negative_unchanged():
+    # 净利CAGR≤0 → 不触发（盈利下降已由盈降扣分管）
+    m = _m(np_growth_cagr=-1.0, revenue_cagr_3y=-2.0, np_yoy=-1.0)
+    out = scoring.total_score(m, PARAMS)
+    assert m.growth_quality_flag is None
+
+
+def test_growth_consistency_disabled():
+    p2 = dict(PARAMS)
+    p2["growth_consistency"] = {"enabled": False, "penalty_factor": 0.5}
+    m = _m(np_growth_cagr=5.0, revenue_cagr_3y=-2.0, np_yoy=5.0)
+    out = scoring.total_score(m, p2)
+    assert out["detail"]["盈利成长"] == 5
+    assert m.growth_quality_flag is None

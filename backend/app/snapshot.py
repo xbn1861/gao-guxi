@@ -235,6 +235,10 @@ def build_metrics(r: pd.Series, now: pd.Timestamp, params: dict) -> scoring.Metr
         revenue_basis=revenue_basis,
         ocf_cover_div_3y=ocf_cover_div_3y,
         ocf_cover_basis=ocf_cover_basis,
+        np_revenue_consistency=(
+            ("revenue_declining" if np_growth_cagr > 0 and rs["cagr"] < 0
+             else "ok")
+            if np_growth_cagr is not None and rs["cagr"] is not None else None),
         data_date=cache.data_date(["dividend", "financial", "cashflow",
                                    "pb_hist", "kline"], symbol),
     )
@@ -482,6 +486,8 @@ def build_snapshot(trade_day: date = None, save: bool = True) -> pd.DataFrame:
             "revenue_basis": m.revenue_basis,
             "ocf_cover_div_3y": m.ocf_cover_div_3y,
             "ocf_cover_basis": m.ocf_cover_basis,
+            "growth_quality_flag": m.growth_quality_flag,
+            "np_revenue_consistency": m.np_revenue_consistency,
             "ocf_to_np": m.ocf_to_np,
             "price_position": m.price_position, "roe_3y": m.roe_3y,
             "data_date": m.data_date,

@@ -61,6 +61,8 @@ class Metrics:
     revenue_basis: Optional[str] = None       # revenue_unknown=营收数据缺失放行
     ocf_cover_div_3y: Optional[bool] = None   # 近3年OCF中位数≥分红总额中位数
     ocf_cover_basis: Optional[str] = None     # na=数据缺失放行 / na_bank_insurance=银保口径不适用
+    growth_quality_flag: Optional[str] = None  # revenue_declining=减收增利（成长项减半）
+    np_revenue_consistency: Optional[str] = None  # 净利/营收一致性：ok / revenue_declining / None未校验
     data_date: Optional[str] = None           # 五类缓存中最旧的刷新日期（数据截至）
 
 
@@ -152,6 +154,25 @@ def coverage_stability_bonus(m: Metrics, params: dict) -> int:
     return int(params.get("coverage_stability", {}).get("points", 6))
 
 
+def growth_consistency_flag(m: Metrics, params: dict) -> Optional[str]:
+    """净利成长营收一致性校验（strategy-step7）：净利CAGR>0 且 营收CAGR<0
+    → "revenue_declining"（减收增利，成长项得分减半）；营收缺失 → None不校验。
+    """
+    np_cagr = getattr(m, "np_growth_cagr", None)
+    rev_cagr = getattr(m, "revenue_cagr_3y", None)
+    if np_cagr is not None and np_cagr > 0 and rev_cagr is not None and rev_cagr < 0:
+        return "revenue_declining"
+    return None
+
+
+def _np_growth_label(params: dict) -> Optional[str]:
+    """净利成长评分项的标签（key=np_yoy 的 label），未配置返回 None。"""
+    for item in params.get("bonus", []):
+        if item.get("key") == "np_yoy":
+            return item.get("label")
+    return None
+
+
 def total_score(m: Metrics, params: dict) -> dict:
     """主入口：加分明细（含 PB 分位额外加分）、扣分明细与总分。"""
     if params.get("stale_rule_mode", "replace") == "replace":
@@ -171,6 +192,17 @@ def total_score(m: Metrics, params: dict) -> dict:
     if extra:
         label = params.get("pb_percentile", {}).get("label", "PB历史低位")
         detail[label] = extra
+    # 净利成长营收一致性（strategy-step7）：减收增利 → 成长项得分减半并标记；
+    # 只在该项内做校验，不动净现比/分红/权重结构
+    gc = params.get("growth_consistency", {})
+    if gc.get("enabled", False):
+        flag = growth_consistency_flag(m, params)
+        if flag:
+            label = _np_growth_label(params)
+            if label and detail.get(label):
+                factor = float(gc.get("penalty_factor", 0.5))
+                detail[label] = round(detail[label] * factor, 2)
+                m.growth_quality_flag = flag
     deductions = P.compute_deductions(m, params)
     # 扣分合计上限（阶段3）：防止扣分把总分压到无意义区间，0=不限
     ded_cap = int(params.get("deduct_cap", 20))

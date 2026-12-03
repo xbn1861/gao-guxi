@@ -123,6 +123,8 @@ def row_to_dict(r: dict) -> dict:
         "revenue_basis": _clean(r.get("revenue_basis")),
         "ocf_cover_div_3y": _clean(r.get("ocf_cover_div_3y")),
         "ocf_cover_basis": _clean(r.get("ocf_cover_basis")),
+        "growth_quality_flag": _clean(r.get("growth_quality_flag")),
+        "np_revenue_consistency": _clean(r.get("np_revenue_consistency")),
         "div_anomaly": bool(_clean(r.get("div_anomaly"), False)),
         "ocf_to_np": _clean(r.get("ocf_to_np")),
         "price_position": _clean(r.get("price_position")),

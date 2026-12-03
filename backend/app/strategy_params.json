@@ -9,6 +9,10 @@
     "enabled": true,
     "points": 6
   },
+  "growth_consistency": {
+    "enabled": true,
+    "penalty_factor": 0.5
+  },
   "rank_group_map": {
     "银行": [
       "银行"
