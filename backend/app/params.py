@@ -92,11 +92,13 @@ def eval_condition(m, field: str, op: str, value) -> bool:
 # ---------- 规则引擎消费的高层接口 ----------
 
 def _exempted(item: dict, m) -> bool:
-    """缺失即豁免：豁免字段（exempt_if，如银行缺现金流量表口径）为 None 时，
-    该加分项不计分也不占 bonus_max 上限（缺失≠0 分，是不适用）。"""
-    ex = item.get("exempt_if")
-    return bool(ex) and m is not None and bool(getattr(m, ex, False)) \
-        and get_field(m, item["field"]) is None
+    """缺失即豁免：FCF覆盖/净现比（exempt_if 标记项）字段为 None 时，不论 is_bank
+    一律不计分也不占 bonus_max 上限（缺失≠0 分；阶段6拍板：行业空银行股不得
+    静默压分）。is_bank=True 行级标 na_bank_insurance；否则标 na_field_missing
+    （数据缺失，见 snapshot.build_metrics）。"""
+    if item.get("exempt_if") is None or m is None:
+        return False
+    return get_field(m, item["field"]) is None
 
 
 def compute_bonus(m, params: dict) -> dict:

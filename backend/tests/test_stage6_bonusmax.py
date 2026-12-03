@@ -56,28 +56,29 @@ def test_grouped_na_rule_denominator_72():
 
 def test_diversified_finance_not_exempt():
     # 多元化金融：is_bank=False（行业名不含"银行/保险/货币金融服务"）→
-    # 不豁免 FCF覆盖/净现比，组内分母仍 103，不误伤能算出这两项的公司
+    # FCF/净现比可得（不缺失）→ 不剔除、正常计分，分母 103 不误伤
     m = Metrics(symbol="600000", name="多元金融", industry="多元化金融",
                 close=10.0, pb=0.8, dividend_yield=5.5, cont_div_years=12,
                 sustainable_yield=4.5, yield_basis="median_3y",
-                coverage_ocf=1.3, coverage_fcf=1.1, roe_3y=12.0, div_yoy=5,
-                payout_ratio=50, np_yoy=3)
+                coverage_ocf=1.3, coverage_fcf=1.1, fcf_cover=1.2, ocf_to_np=1.5,
+                roe_3y=12.0, div_yoy=5, payout_ratio=50, np_yoy=3)
     assert m.is_bank is not True
     assert bonus_max(PARAMS, m=m) == 103
 
 
 def test_demo_rows_bonus_max_group():
     # demo/preview 路径（seed_demo）与 build_snapshot 同步：输出行含 bonus_max_group，
-    # 非银保=103；demo 银保样本（工行/江苏银行）fcf_cover 缺失被豁免 → 分母 91
-    # （103−FCF覆盖12，净现比可得仍计入），与 _exempted"确实算不出才豁免"一致
+    # 逐股分母按数据可得性：工行/江苏银行 fcf 缺失 → 91；神华 fcf/ocf 双缺失 → 78；
+    # 假高息/无分红示范双缺失 → 78。缺失一律剔除（不论 is_bank，缺失≠0分）
     from seed_demo import demo_rows
     rows = demo_rows(PARAMS)
     assert rows, "demo_rows 不应为空"
     by_name = {r["name"]: r["bonus_max_group"] for r in rows}
-    assert by_name["工商银行"] == 91   # 银保：fcf_cover 缺失豁免12，净现比13计入
+    assert by_name["工商银行"] == 91   # fcf 缺失豁免12，净现比计入
     assert by_name["江苏银行"] == 91
-    assert by_name["中国神华"] == 103  # 非银保
-    assert all(r["bonus_max_group"] in (91, 103) for r in rows)
+    assert by_name["中国神华"] == 91   # fcf 缺失豁免12
+    assert by_name["假高息示范"] == 78  # fcf/ocf 双缺失 → 剔25
+    assert all(r["bonus_max_group"] in (91, 78, 103) for r in rows)
 
 
 def test_inject_bank_sample_78():
@@ -125,6 +126,46 @@ def test_industry_unknown_mark():
     row3 = row_to_dict({"symbol": "600519", "name": "贵州茅台", "industry": ""})
     assert row3["industry_unknown"] is True
     assert row3["possible_bank_insurance"] is False
+    # 名称匹配补漏：人寿/财险/养老/健康险类
+    row4 = row_to_dict({"symbol": "601336", "name": "新华人寿", "industry": ""})
+    assert row4["possible_bank_insurance"] is True
+
+
+def test_na_basis_field_missing_vs_bank():
+    # 缺失≠0分（阶段6拍板）：FCF/净现比=None 不论 is_bank 一律从 bonus_max 剔除；
+    # is_bank=True → na_bank_insurance；非银保缺失 → na_field_missing
+    m_real = Metrics(symbol="000001", name="平安银行", industry="银行", is_bank=True,
+                     close=5.0, pb=0.6, dividend_yield=6.5, cont_div_years=12,
+                     sustainable_yield=5.0, yield_basis="median_3y",
+                     coverage_ocf=1.2, coverage_fcf=None, ocf_to_np=8.37,
+                     roe_3y=11.5, div_yoy=8, payout_ratio=30, np_yoy=2)
+    assert bonus_max(PARAMS, m=m_real) == 91
+    m_missing = Metrics(symbol="B", name="某股", industry="", is_bank=False,
+                        close=5.0, pb=0.6, dividend_yield=6.5, cont_div_years=12,
+                        sustainable_yield=5.0, yield_basis="median_3y",
+                        coverage_ocf=1.2, coverage_fcf=None, ocf_to_np=8.37,
+                        roe_3y=11.5, div_yoy=8, payout_ratio=30, np_yoy=2)
+    assert bonus_max(PARAMS, m=m_missing) == 91  # 行业空+FCF=None → 剔12（不再占分母）
+    m_both = Metrics(symbol="C", name="某股", industry="", is_bank=False,
+                     close=5.0, pb=0.6, dividend_yield=6.5, cont_div_years=12,
+                     sustainable_yield=5.0, yield_basis="median_3y",
+                     coverage_ocf=1.2, coverage_fcf=None, ocf_to_np=None,
+                     roe_3y=11.5, div_yoy=8, payout_ratio=30, np_yoy=2)
+    assert bonus_max(PARAMS, m=m_both) == 78  # 双缺失 → 剔12+13
+
+
+def test_na_basis_marks_in_snapshot():
+    # 行级 na 标记：真银行缓存（000001，fcf_cover=None）→ 行业名判定
+    import pandas as pd
+    from app.snapshot import build_metrics
+    now = pd.Timestamp.now()
+    r = pd.Series({"symbol": "000001", "name": "平安银行", "industry": "",
+                   "close": 5.0, "pb": 0.6, "pe": 5.0, "turnover": 1.0})
+    m = build_metrics(r, now, PARAMS)
+    assert m.fcf_cover is None
+    assert m.fcf_cover_basis == "na_field_missing"  # 非银保+FCF缺失
+    m_bank = build_metrics(pd.Series({**r, "industry": "银行"}), now, PARAMS)
+    assert m_bank.fcf_cover_basis == "na_bank_insurance"  # 银保
 
 
 def test_div_total_by_record_date():

@@ -13,7 +13,7 @@
 - **统一校验**：多源数据逐份复核（完整性＋准确度＋跨源一致性＋脏值门禁），不合格不落缓存。
 - **数据写入规范**：所有缓存写入过写入门禁（`app/sanitize.py`）——布尔占位/百分号字符串/中文单位/空占位在落盘前统一规范化，从源头杜绝脏值（详见 `docs/数据写入规范.md`）。
 - **限流规避规范**：向限流源（东财 push2/同花顺/腾讯 ifzq）发请求必须走 Session 复用＋抖动节流，失败即停不重试探测，能缓存就缓存（规则与实测背书详见 `docs/限流规避规范.md`，机械门禁在 `tests/test_rate_limit_hygiene.py`）。
-- **回归测试**：129 例单元测试覆盖脏值清洗、行序缺陷、陈旧数据门禁、打分豁免、限流规避门禁、双源取min、80只三口径、多年化扣非、扣分互斥、分组排名、银保na标记、近似出池分类等真实事故与阶段1~6口径（`backend/tests/`）。**推送前必须 pytest 全绿（`.git/hooks/pre-push` 门禁，失败不推送；钩子源码 `scripts/pre-push`）。新环境需安装钩子：`cp scripts/pre-push .git/hooks/pre-push && chmod +x .git/hooks/pre-push`，否则推送门禁失效（钩子不随仓库提交）。**
+- **回归测试**：131 例单元测试覆盖脏值清洗、行序缺陷、陈旧数据门禁、打分豁免、限流规避门禁、双源取min、80只三口径、多年化扣非、扣分互斥、分组排名、银保na标记、近似出池分类等真实事故与阶段1~6口径（`backend/tests/`）。**推送前必须 pytest 全绿（`.git/hooks/pre-push` 门禁，失败不推送；钩子源码 `scripts/pre-push`）。新环境需安装钩子：`cp scripts/pre-push .git/hooks/pre-push && chmod +x .git/hooks/pre-push`，否则推送门禁失效（钩子不随仓库提交）。**
 - **入表复盘（回测闭环，阶段5）**：`review_history.py` 从 data.json 提交历史重建首次入攒股池日期（样本**含曾入表后出池**的股票，幸存者偏差修复），出池日期/原因**近似重算**（行级 `exit_reason_basis="approx_recalc"`、`gate_ver` 口径版本标记，非历史真实原因）；收益为近似总回报（分红按**股权登记日**截取加回（拍板 2026-12-03、实施 commit `0804f04`；边界测试三例已覆盖：入表前报告期+入表后登记日计入 / 入表前已除权排除 / 登记日缺失回退），不复利＋双边成本参数）；基准为全样本等权内部对照（`benchmark_basis="equal_weight_fallback"`，**非沪深300/中证红利**，指数基准挂账外源）。**回测框架落地验证，不构成前瞻性结论；有效结论需 ≥6 个月快照积累**（当前快照仅覆盖 1 个交易日）。
 - **bonus_max 分组化（已实施，待 live 验证）**：`bonus_max_grouped=true`（拍板 2026-12-03、实施 commit `0804f04`），行级 `bonus_max_group` 字段按**逐股分母** `bonus_max(params, m)` 生成（**fcf_cover 缺失 91 / 可得 78**，其他 103；多元化金融不误伤仍 103）。`is_bank` 按行业名判定（含"银行/保险/货币金融服务"），live 行业字段空 → 全为非银保 103 分母；**银保 91/78 分支待行业映射恢复后验证**（preview 用 `--inject-bank-sample` 覆盖 78 分支）。方案详见 `docs/阶段6-bonus_max分组化方案.md`。
 - **容错降级**：单源失败自动切换备用源，拉取失败回退过期缓存兜底，全部失败时保留既有 `data.json`，页面永不空白；限流兜底触发时停更告警退出（静默停更不可见 = 事故）。
@@ -61,7 +61,7 @@
 
 > **demo/preview 银保样本分母**：demo 工行/江苏银行分母 **91** 反映**真实 fcf_cover 缺失场景**（真实银行缓存实测 fcf_cover=None，银行现金流量表无资本开支科目，FCF 覆盖确实算不出→豁免12，净现比可得仍计入）；构造样本分母 **78** 反映 fcf_cover 可得场景（FCF覆盖12＋净现比13均剔除）。preview 78 分支由 `preview_cache.py --inject-bank-sample` 开关验证（注入行 bonus_max_group=78）。
 
-> **行业映射恢复前银行股处理（仅标记不改计分）**：`is_bank` 按行业名判定，live 行业字段空 → 真银行被当非银保处理（FCF=None 占分母给 0 分、无 `na_bank_insurance` 标记，结构性压 12 分）。行级 `industry_unknown`（行业空）与 `possible_bank_insurance`（行业空且名称含银行/保险/货币金融服务）**仅标记提示、不改计分**，data.json 顶层 `industry_unknown_count` 计数；行业映射恢复后标记自动消失，届时补验银保逐股分母。
+> **行业映射恢复前银行股处理（缺失一律剔除分母）**：`is_bank` 按行业名判定，live 行业字段空 → 真银行曾按非银保处理（FCF=None 占分母给 0 分、静默压 12 分）。**阶段6拍板修正：FCF/净现比=None 不论 is_bank 一律从 bonus_max 剔除**（`_exempted` 缺失即豁免）；行级标记：is_bank=True → `na_bank_insurance`（语义豁免），非银保缺失 → `na_field_missing`（数据缺失）；data.json 顶层 `industry_unknown_count` 计数，行级 `industry_unknown`/`possible_bank_insurance` 仅提示。**实测：preview 57 行分母全部 91（live 缓存 FCF 均缺失），11 只银行股不再被压 12 分**；行业映射恢复后标记自动消失。
 
 额外加分：PB 处于近 5 年最低 10% 分位 +5（需 ROE≥10 ∩ 分红未降 ∩ 覆盖达标，`pb_bonus_blocked_reason` 标记阻断原因）；买点位置≤30% +3。
 
@@ -183,7 +183,7 @@ backend/.venv/bin/python review_history.py
 #   首次运行 2027-01-01 08:30；日志 docs/复盘日志.log；失败非0退出码可见；
 #   幂等：同日重跑覆盖 docs/回测样本表.csv 且结果一致；无快照返回 1、无攒股池记录返回 0，均不写缓存。
 
-# 5) 回归测试（129 例：脏值清洗/行序/陈旧门禁/打分豁免/限流规避/阶段1~6口径）
+# 5) 回归测试（131 例：脏值清洗/行序/陈旧门禁/打分豁免/限流规避/阶段1~6口径）
 backend/.venv/bin/python -m pytest tests/ -q
 
 # 6) 启动前端

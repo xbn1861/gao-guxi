@@ -156,10 +156,16 @@ def build_metrics(r: pd.Series, now: pd.Timestamp, params: dict) -> scoring.Metr
         pb_pct, roe_3y_val, div.get("div_yoy"), coverage_ocf, coverage_fcf, params)
 
     industry = str(r.get("industry", ""))
-    # 银保判定（阶段4）：豁免净现比+FCF+覆盖稳定性，行级显式标 na_bank_insurance
+    # 银保判定（阶段4）：豁免净现比+FCF+覆盖稳定性，行级显式标 na_bank_insurance；
+    # 非银保但 FCF/净现比缺失（数据缺失）→ na_field_missing（阶段6拍板：缺失≠0分）
     is_bank = ("银行" in industry or "保险" in industry
                or "货币金融服务" in industry)
-    na_basis = "na_bank_insurance" if is_bank else None
+    if is_bank:
+        na_basis = "na_bank_insurance"
+    elif ocf_to_np is None or fcf_cover is None:
+        na_basis = "na_field_missing"
+    else:
+        na_basis = None
     return scoring.Metrics(
         symbol=symbol, name=str(r["name"]), industry=industry, close=price,
         pb=pb_val,

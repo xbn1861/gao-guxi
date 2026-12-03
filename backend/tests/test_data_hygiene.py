@@ -136,11 +136,12 @@ def test_bank_exempt_missing_field():
     assert bonus_max(_params(), m) == 4      # 上限同步剔除
 
 
-def test_non_bank_missing_scores_zero_but_maxes():
-    """非银行缺失 → 计 0 分但占上限（缺失惩罚保留，防宽松）。"""
+def test_non_bank_missing_exempt_from_max():
+    """非银保缺失 → 一律剔除分母（缺失≠0分，阶段6拍板），行级标 na_field_missing。"""
     m = Metrics(symbol="000726", name="测试", industry="造纸", close=5.0,
                 is_bank=False, ocf_to_np=None, pb=0.6)
     detail = compute_bonus(m, _params())
-    assert detail["净现比"] == 0
-    assert bonus_max(_params(), m) == 17
-    assert total_score(m, _params())["bonus_max"] == 17
+    assert "净现比" not in detail            # 剔除：不进明细
+    assert detail["PB"] == 4
+    assert bonus_max(_params(), m) == 4      # 上限同步剔除
+    assert total_score(m, _params())["bonus_max"] == 4

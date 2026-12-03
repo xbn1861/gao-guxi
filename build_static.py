@@ -94,7 +94,8 @@ def row_to_dict(r: dict) -> dict:
         "industry": _clean(r.get("industry")),
         "industry_unknown": (industry := (_clean(r.get("industry")) or "")) == "",
         "possible_bank_insurance": industry == "" and any(
-            k in str(_clean(r.get("name")) or "") for k in ("银行", "保险", "货币金融服务")),
+            k in str(_clean(r.get("name")) or "")
+            for k in ("银行", "保险", "货币金融服务", "人寿", "财险", "养老", "健康险")),
         "data_date": _clean(r.get("data_date")),
         "close": _clean(r.get("close")),
         "pb": _clean(r.get("pb")),
