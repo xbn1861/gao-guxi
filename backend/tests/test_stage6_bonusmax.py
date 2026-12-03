@@ -80,6 +80,18 @@ def test_demo_rows_bonus_max_group():
     assert all(r["bonus_max_group"] in (91, 103) for r in rows)
 
 
+def test_inject_bank_sample_78():
+    # preview --inject-bank-sample：注入银保验证样本（fcf_cover/净现比均可得）
+    # → bonus_max_group=78 分支在 preview 路径可验证
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
+    from preview_cache import inject_bank_sample
+    rows = inject_bank_sample([{"symbol": "X", "name": "模板", "score_total": 1,
+                                "bonus_max_group": 103}], PARAMS)
+    assert len(rows) == 2
+    assert rows[-1]["name"] == "银保分母验证(注入)"
+    assert rows[-1]["bonus_max_group"] == 78  # 银保：FCF覆盖12+净现比13均剔除
+
+
 def test_div_total_by_record_date():
     # 阶段6拍板：分红按股权登记日截取——"入表前报告期、入表后登记日"的分红
     # 必须计入（旧报告期口径会漏）；登记日缺失回退报告期；不重复计算

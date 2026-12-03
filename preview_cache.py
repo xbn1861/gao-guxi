@@ -47,7 +47,40 @@ cache.get_df = _pure_get_df
 cache.get_df_incremental = _pure_get_df_incremental
 
 
+def inject_bank_sample(rows: list, params: dict) -> list:
+    """注入一行银保验证样本（fcf_cover/净现比均可得 → 分组分母 78 分支）。
+
+    preview live 行业字段恢复前，78 分支在 preview 中零覆盖；本开关强制
+    生成一行标记为「银保分母验证(注入)」的样本行，复用首行 schema。
+    """
+    if not rows:
+        return rows
+    from app.params import bonus_max
+    from app.scoring import Metrics, total_score
+    m = Metrics(symbol="BANK001", name="银保分母验证(注入)", industry="银行",
+                is_bank=True, close=5.0, pb=0.6, dividend_yield=6.5,
+                cont_div_years=12, sustainable_yield=5.0, yield_basis="median_3y",
+                coverage_ocf=1.2, coverage_fcf=0.8, roe_3y=11.5, div_yoy=8,
+                payout_ratio=30, pb_percentile=0.08, price_position=35,
+                np_yoy=2, is_csoe=True)
+    sc = total_score(m, params)
+    bmax_group = (bonus_max(params, m=m) if params.get("bonus_max_grouped")
+                  else bonus_max(params))
+    sample = dict(rows[0])
+    sample.update({
+        "symbol": m.symbol, "name": m.name, "industry": m.industry,
+        "score_total": sc["total"], "bonus_max_group": bmax_group,
+    })
+    rows.append(sample)
+    return rows
+
+
 def main() -> None:
+    import argparse
+    ap = argparse.ArgumentParser(description="本地预览（纯缓存）")
+    ap.add_argument("--inject-bank-sample", action="store_true",
+                    help="注入一行银保验证样本，覆盖 bonus_max_group=78 分支")
+    args = ap.parse_args()
     # 已缓存白名单：五类缓存以 kline 为准
     cached = {p.stem for p in CACHE.glob("*.json")}
     print(f"已缓存 {len(cached)} 只，预览仅出这批")
@@ -77,6 +110,8 @@ def main() -> None:
         "bonus_max": bonus_max(params),
         "rows": [row_to_dict(r) for r in df.to_dict("records")],
     }
+    if args.inject_bank_sample:
+        data["rows"] = inject_bank_sample(data["rows"], params)
 
     out = ROOT / "frontend" / "dist" / "data.json"
     out.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
