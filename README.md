@@ -162,6 +162,14 @@ frontend/public/data.json ──► git push ──► GitHub Actions 构建前�
 
 > 💡 本地跑失败时的兜底：仓库 Actions → 每日数据更新 → Run workflow 手动触发（workflow_dispatch 保留拉数逻辑，仅兜底用）。
 
+## 前端展示改造（2026-12-03，一次性，data.json 字段驱动）
+
+- **股息率列**：主展示 `sustainable_yield`（`yield_basis` 标注口径：3年中位/3年最低），旧单年股息率副行小字；`div_anomaly=true` 加"疑似特别分红"角标。
+- **na 降级展示**：净现比列 `np_ocf_basis=na_bank_insurance` → "不适用(银保)"、`na_field_missing` → "数据缺失"；分数字段缺失展示 "—" 不展示 0。
+- **排名表头**：`rank_basis=overall_fallback` → "全体排名(行业未知)"；分组生效时显示"组内排名"。
+- **行内标签**：`truncated=true` → "分数截断"；`possible_bank_insurance=true` → "疑似银保(行业未知)"（仅提示，不改分数）。
+- 仅改展示层（SnapshotTable/ScoreBadge/StockDrawer/Dashboard），后端与 data.json 结构零改动；`score_detail` 为 JSON 字符串，前端解析后打分明细气泡正常显示。
+
 ## 本地开发
 
 ```bash
