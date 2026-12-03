@@ -128,6 +128,12 @@ def total_score(m: Metrics, params: dict) -> dict:
         label = params.get("pb_percentile", {}).get("label", "PB历史低位")
         detail[label] = extra
     deductions = P.compute_deductions(m, params)
+    # 扣分合计上限（阶段3）：防止扣分把总分压到无意义区间，0=不限
+    ded_cap = int(params.get("deduct_cap", 20))
+    if ded_cap:
+        ded_sum = sum(v for _, v in deductions)
+        if ded_sum < -ded_cap:
+            deductions = deductions + [("扣分上限", -ded_cap - ded_sum)]
     # 现金流质量扣分（可配置，默认 0 = 只打标不扣分）
     cf = params.get("cashflow_quality", {})
     if cf.get("deduct", 0) and _cashflow_bad(m, params):

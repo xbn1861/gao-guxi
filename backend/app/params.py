@@ -120,14 +120,20 @@ def compute_bonus(m, params: dict) -> dict:
 
 
 def compute_deductions(m, params: dict) -> list:
-    """按 deductions 配置求扣分项，返回 [(标签, 分值), ...]。"""
-    out = []
+    """按 deductions 配置求扣分项，返回 [(标签, 分值), ...]。
+
+    同一字段的多条规则互斥（阶段3）：同字段多条命中只取最重一档，防双扣
+    （如 div_yoy 的 减息/零增长 区间，未来配置改动也不会双扣）。
+    """
+    best: dict = {}
     for d in params["deductions"]:
         if d.get("unless") and get_field(m, d["unless"]):
             continue
         if eval_condition(m, d["field"], d["op"], d["value"]):
-            out.append((d["label"], d["points"]))
-    return out
+            field = d["field"]
+            if field not in best or d["points"] < best[field][1]:
+                best[field] = (d["label"], d["points"])
+    return [(label, points) for label, points in best.values()]
 
 
 def check_gates(m, params: dict) -> dict:
