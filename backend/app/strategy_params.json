@@ -412,6 +412,27 @@
       "revenue_cagr_threshold": -5.0,
       "revenue_decline_pct": 5.0
     },
+    "growth": {
+      "enabled": true,
+      "pe_max": 20.0,
+      "pb_max": 2.5,
+      "amount_min": 5000000.0,
+      "div_yield_min": 3.0,
+      "np_cagr_min": 10.0,
+      "np_yoy_positive": true,
+      "latest_q_yoy_positive": true,
+      "revenue_cagr_min": 0.0,
+      "deduct_ratio_min": 0.7,
+      "min_np": 1.0,
+      "peg_max": 1.5,
+      "score": {
+        "div_stability": { "ratio_high": 0.8, "ratio_mid": 0.6 },
+        "quality_high_ratio": 0.9,
+        "peg_full": 1.0,
+        "bonus_cont_div": 3,
+        "bonus_deduct_cagr": 2
+      }
+    },
     "require_ocf_cover_div": true,
     "ocf_cover_div_years": 3
   },
