@@ -100,7 +100,7 @@ def growth_metrics(r, fin_df, div_df, gcfg) -> dict:
         d = div_df.copy()
         d["年"] = d["报告期"].astype(str).str[:4]
         for y, grp in d.groupby("年"):
-            vals = [float(v) for v in grp["现金分红-股息率"] if v is not None]
+            vals = [float(v) * 100.0 for v in grp["现金分红-股息率"] if v is not None]
             if vals:
                 div_yields[y] = round(sum(vals), 2)
     div_yields_3y = [div_yields[y] for y in sorted(div_yields.keys())[-3:]]

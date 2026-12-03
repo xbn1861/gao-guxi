@@ -1,7 +1,7 @@
 {
  "status": "ok",
  "date": "2026-12-03",
- "generated_at": "2026-12-03 21:15:34",
+ "generated_at": "2026-12-03 21:41:55",
  "source": "live",
  "teny_yield": 1.5578,
  "params_version": "2.4",
@@ -10,14 +10,59 @@
  "bonus_max": 103,
  "hard_gate_pass_count": 22,
  "final_list_count": 22,
- "industry_unknown_count": 2,
+ "industry_unknown_count": 0,
  "growth": {
-  "passed": [],
+  "passed": [
+   {
+    "symbol": "600919",
+    "name": "江苏银行",
+    "industry": "银行",
+    "close": 13.57,
+    "pe": 6.73,
+    "pb": 0.88,
+    "np_cagr_3y": 11.32,
+    "rev_cagr_3y": 7.61,
+    "np_yoy_3y": [
+     13.25,
+     10.76,
+     8.35
+    ],
+    "latest_q_yoy": 8.21,
+    "div_yields_3y": [
+     6.2,
+     4.85,
+     5.17
+    ],
+    "div_data_missing": false,
+    "ded_ratio": 0.998,
+    "ded_cagr": 10.399265739090024,
+    "ded_data_missing": false,
+    "np_ocf_ratio_3y": 5.67,
+    "peg": 0.59,
+    "min_np": 345.01,
+    "cont_div_years": 10,
+    "score": 80,
+    "denominator": 100.0,
+    "detail": {
+     "股息持续性": 10,
+     "股息水平": 15,
+     "净利成长": 10,
+     "成长稳定性": 15,
+     "营收一致性": 7,
+     "盈利质量": 10,
+     "估值合理性": 10
+    },
+    "bonus": 3,
+    "fails": [],
+    "gate_pass": true,
+    "growth_rank": 1
+   }
+  ],
   "near_miss": [
    {
     "symbol": "002060",
     "name": "广东建工",
-    "industry": "",
+    "industry": "建筑装饰",
     "close": 2.92,
     "pe": 13.54,
     "pb": 0.77,
@@ -30,9 +75,9 @@
     ],
     "latest_q_yoy": -53.56,
     "div_yields_3y": [
-     0.04,
-     0.04,
-     0.04
+     3.88,
+     3.97,
+     3.79
     ],
     "div_data_missing": false,
     "ded_ratio": 0.911,
@@ -54,14 +99,105 @@
     },
     "bonus": 3,
     "fails": [
-     "股息率某年<3%",
      "某年净利负增长",
      "最新季净利负增长",
      "营收负增长",
      "扣非CAGR<0"
     ],
     "gate_pass": false,
-    "fail_cnt": 5
+    "fail_cnt": 4
+   },
+   {
+    "symbol": "601717",
+    "name": "中创智领",
+    "industry": "专用设备",
+    "close": 15.58,
+    "pe": 8.93,
+    "pb": 1.07,
+    "np_cagr_3y": 21.62,
+    "rev_cagr_3y": 8.9,
+    "np_yoy_3y": [
+     28.99,
+     20.16,
+     9.14
+    ],
+    "latest_q_yoy": -32.37,
+    "div_yields_3y": [
+     5.48,
+     6.29,
+     7.0
+    ],
+    "div_data_missing": false,
+    "ded_ratio": 0.845,
+    "ded_cagr": 9.463055662652486,
+    "ded_data_missing": false,
+    "np_ocf_ratio_3y": 0.73,
+    "peg": 0.41,
+    "min_np": 42.93,
+    "cont_div_years": 15,
+    "score": 80,
+    "denominator": 100.0,
+    "detail": {
+     "股息持续性": 10,
+     "股息水平": 15,
+     "净利成长": 20,
+     "成长稳定性": 15,
+     "营收一致性": 7,
+     "盈利质量": 0,
+     "估值合理性": 10
+    },
+    "bonus": 3,
+    "fails": [
+     "最新季净利负增长"
+    ],
+    "gate_pass": false,
+    "fail_cnt": 1
+   },
+   {
+    "symbol": "603788",
+    "name": "宁波高发",
+    "industry": "汽车零部件",
+    "close": 12.04,
+    "pe": 14.32,
+    "pb": 1.29,
+    "np_cagr_3y": 23.47,
+    "rev_cagr_3y": 15.12,
+    "np_yoy_3y": [
+     41.54,
+     17.18,
+     13.43
+    ],
+    "latest_q_yoy": -18.43,
+    "div_yields_3y": [
+     4.2,
+     4.17,
+     4.74
+    ],
+    "div_data_missing": false,
+    "ded_ratio": 0.889,
+    "ded_cagr": 14.676435816199174,
+    "ded_data_missing": false,
+    "np_ocf_ratio_3y": 0.47,
+    "peg": 0.61,
+    "min_np": 2.16,
+    "cont_div_years": 12,
+    "score": 80,
+    "denominator": 100.0,
+    "detail": {
+     "股息持续性": 15,
+     "股息水平": 12,
+     "净利成长": 20,
+     "成长稳定性": 10,
+     "营收一致性": 10,
+     "盈利质量": 0,
+     "估值合理性": 10
+    },
+    "bonus": 3,
+    "fails": [
+     "最新季净利负增长"
+    ],
+    "gate_pass": false,
+    "fail_cnt": 1
    },
    {
     "symbol": "000783",
@@ -79,9 +215,9 @@
     ],
     "latest_q_yoy": 8.38,
     "div_yields_3y": [
-     0.02,
-     0.04,
-     0.01
+     2.21,
+     3.9,
+     0.65
     ],
     "div_data_missing": false,
     "ded_ratio": 1.022,
@@ -125,9 +261,9 @@
     ],
     "latest_q_yoy": -25.12,
     "div_yields_3y": [
-     0.01,
-     0.01,
-     0.04
+     1.05,
+     1.3,
+     3.82
     ],
     "div_data_missing": false,
     "ded_ratio": 0.931,
@@ -172,9 +308,9 @@
     ],
     "latest_q_yoy": -32.18,
     "div_yields_3y": [
-     0.04,
-     0.04,
-     0.01
+     4.15,
+     4.3,
+     1.36
     ],
     "div_data_missing": false,
     "ded_ratio": 0.936,
@@ -220,9 +356,9 @@
     ],
     "latest_q_yoy": 9.76,
     "div_yields_3y": [
-     0.04,
-     0.04,
-     0.03
+     4.24,
+     4.09,
+     2.67
     ],
     "div_data_missing": false,
     "ded_ratio": 0.99,
@@ -251,52 +387,6 @@
     "fail_cnt": 1
    },
    {
-    "symbol": "600919",
-    "name": "江苏银行",
-    "industry": "银行",
-    "close": 13.57,
-    "pe": 6.73,
-    "pb": 0.88,
-    "np_cagr_3y": 11.32,
-    "rev_cagr_3y": 7.61,
-    "np_yoy_3y": [
-     13.25,
-     10.76,
-     8.35
-    ],
-    "latest_q_yoy": 8.21,
-    "div_yields_3y": [
-     0.06,
-     0.05,
-     0.05
-    ],
-    "div_data_missing": false,
-    "ded_ratio": 0.998,
-    "ded_cagr": 10.399265739090024,
-    "ded_data_missing": false,
-    "np_ocf_ratio_3y": 5.67,
-    "peg": 0.59,
-    "min_np": 345.01,
-    "cont_div_years": 10,
-    "score": 78,
-    "denominator": 100.0,
-    "detail": {
-     "股息持续性": 15,
-     "股息水平": 8,
-     "净利成长": 10,
-     "成长稳定性": 15,
-     "营收一致性": 7,
-     "盈利质量": 10,
-     "估值合理性": 10
-    },
-    "bonus": 3,
-    "fails": [
-     "股息率某年<3%"
-    ],
-    "gate_pass": false,
-    "fail_cnt": 1
-   },
-   {
     "symbol": "601211",
     "name": "国泰海通",
     "industry": "证券",
@@ -312,9 +402,9 @@
     ],
     "latest_q_yoy": 12.73,
     "div_yields_3y": [
-     0.02,
-     0.03,
-     0.02
+     2.11,
+     2.72,
+     1.77
     ],
     "div_data_missing": false,
     "ded_ratio": 0.769,
@@ -344,149 +434,98 @@
     "fail_cnt": 2
    },
    {
-    "symbol": "002736",
-    "name": "国信证券",
-    "industry": "证券",
-    "close": 8.85,
-    "pe": 10.75,
-    "pb": 0.93,
-    "np_cagr_3y": 22.9,
-    "rev_cagr_3y": 15.0,
+    "symbol": "601107",
+    "name": "四川成渝",
+    "industry": "公路铁路运输",
+    "close": 6.47,
+    "pe": 12.85,
+    "pb": 1.14,
+    "np_cagr_3y": 26.96,
+    "rev_cagr_3y": -6.11,
     "np_yoy_3y": [
-     5.57,
-     27.84,
-     34.76
+     90.15,
+     22.91,
+     3.72
     ],
-    "latest_q_yoy": -28.88,
+    "latest_q_yoy": 1.95,
     "div_yields_3y": [
-     0.03,
-     0.04,
-     0.01
+     4.3,
+     4.48,
+     5.0
     ],
     "div_data_missing": false,
-    "ded_ratio": 0.998,
-    "ded_cagr": 31.38846093760266,
+    "ded_ratio": 0.956,
+    "ded_cagr": 15.112622031277478,
     "ded_data_missing": false,
-    "np_ocf_ratio_3y": 0.48,
-    "peg": 0.47,
-    "min_np": 110.73,
-    "cont_div_years": 13,
-    "score": 75,
+    "np_ocf_ratio_3y": 1.48,
+    "peg": 0.48,
+    "min_np": 15.13,
+    "cont_div_years": 17,
+    "score": 76,
     "denominator": 100.0,
     "detail": {
-     "股息持续性": 6,
-     "股息水平": 8,
+     "股息持续性": 15,
+     "股息水平": 12,
      "净利成长": 20,
-     "成长稳定性": 10,
-     "营收一致性": 10,
-     "盈利质量": 6,
-     "估值合理性": 10
-    },
-    "bonus": 5,
-    "fails": [
-     "股息率某年<3%",
-     "最新季净利负增长"
-    ],
-    "gate_pass": false,
-    "fail_cnt": 2
-   },
-   {
-    "symbol": "601717",
-    "name": "中创智领",
-    "industry": "专用设备",
-    "close": 15.58,
-    "pe": 8.93,
-    "pb": 1.07,
-    "np_cagr_3y": 21.62,
-    "rev_cagr_3y": 8.9,
-    "np_yoy_3y": [
-     28.99,
-     20.16,
-     9.14
-    ],
-    "latest_q_yoy": -32.37,
-    "div_yields_3y": [
-     0.05,
-     0.06,
-     0.07
-    ],
-    "div_data_missing": false,
-    "ded_ratio": 0.845,
-    "ded_cagr": 9.463055662652486,
-    "ded_data_missing": false,
-    "np_ocf_ratio_3y": 0.73,
-    "peg": 0.41,
-    "min_np": 42.93,
-    "cont_div_years": 15,
-    "score": 73,
-    "denominator": 100.0,
-    "detail": {
-     "股息持续性": 10,
-     "股息水平": 8,
-     "净利成长": 20,
-     "成长稳定性": 15,
-     "营收一致性": 7,
-     "盈利质量": 0,
+     "成长稳定性": 6,
+     "盈利质量": 10,
      "估值合理性": 10
     },
     "bonus": 3,
     "fails": [
-     "股息率某年<3%",
-     "最新季净利负增长"
+     "营收负增长"
+    ],
+    "gate_pass": false,
+    "fail_cnt": 1
+   },
+   {
+    "symbol": "600642",
+    "name": "申能股份",
+    "industry": "电力",
+    "close": 9.66,
+    "pe": 16.72,
+    "pb": 1.27,
+    "np_cagr_3y": 62.52,
+    "rev_cagr_3y": -0.19,
+    "np_yoy_3y": [
+     219.52,
+     14.04,
+     1.75
+    ],
+    "latest_q_yoy": -35.78,
+    "div_yields_3y": [
+     4.51,
+     4.95,
+     5.17
+    ],
+    "div_data_missing": false,
+    "ded_ratio": 0.888,
+    "ded_cagr": 7.4857092422522475,
+    "ded_data_missing": false,
+    "np_ocf_ratio_3y": 1.89,
+    "peg": 0.27,
+    "min_np": 40.13,
+    "cont_div_years": 33,
+    "score": 75,
+    "denominator": 100.0,
+    "detail": {
+     "股息持续性": 15,
+     "股息水平": 12,
+     "净利成长": 25,
+     "成长稳定性": 6,
+     "盈利质量": 4,
+     "估值合理性": 10
+    },
+    "bonus": 3,
+    "fails": [
+     "最新季净利负增长",
+     "营收负增长"
     ],
     "gate_pass": false,
     "fail_cnt": 2
-   },
-   {
-    "symbol": "601601",
-    "name": "中国太保",
-    "industry": "保险",
-    "close": 33.32,
-    "pe": 7.25,
-    "pb": 0.97,
-    "np_cagr_3y": 28.78,
-    "rev_cagr_3y": 9.42,
-    "np_yoy_3y": [
-     -27.08,
-     64.95,
-     19.01
-    ],
-    "latest_q_yoy": -20.34,
-    "div_yields_3y": [
-     0.03,
-     0.04,
-     0.01
-    ],
-    "div_data_missing": false,
-    "ded_ratio": 0.978,
-    "ded_cagr": 38.87064556802162,
-    "ded_data_missing": false,
-    "np_ocf_ratio_3y": 4.88,
-    "peg": 0.25,
-    "min_np": 535.05,
-    "cont_div_years": 20,
-    "score": 72,
-    "denominator": 100.0,
-    "detail": {
-     "股息持续性": 6,
-     "股息水平": 8,
-     "净利成长": 20,
-     "成长稳定性": 6,
-     "营收一致性": 7,
-     "盈利质量": 10,
-     "估值合理性": 10
-    },
-    "bonus": 5,
-    "fails": [
-     "股息率某年<3%",
-     "某年净利负增长",
-     "最新季净利负增长"
-    ],
-    "gate_pass": false,
-    "fail_cnt": 3
    }
   ],
-  "candidates": 663
+  "candidates": 655
  },
  "rows": [
   {
@@ -1943,8 +1982,8 @@
   {
    "symbol": "002478",
    "name": "常宝股份",
-   "industry": "",
-   "industry_unknown": true,
+   "industry": "钢铁",
+   "industry_unknown": false,
    "possible_bank_insurance": false,
    "data_date": "2026-12-02",
    "close": 4.97,
@@ -2031,8 +2070,8 @@
    },
    "pool": "未入池",
    "truncated": false,
-   "rank_in_group": 17,
-   "rank_basis": "overall_fallback",
+   "rank_in_group": 8,
+   "rank_basis": "其他",
    "position_advice": "--",
    "alert": []
   },
@@ -2126,7 +2165,7 @@
    },
    "pool": "差一点·等达标",
    "truncated": false,
-   "rank_in_group": 8,
+   "rank_in_group": 9,
    "rank_basis": "其他",
    "position_advice": "--",
    "alert": []
@@ -2222,7 +2261,7 @@
    },
    "pool": "未入池",
    "truncated": false,
-   "rank_in_group": 9,
+   "rank_in_group": 10,
    "rank_basis": "其他",
    "position_advice": "--",
    "alert": []
@@ -2318,7 +2357,7 @@
    },
    "pool": "差一点·等达标",
    "truncated": false,
-   "rank_in_group": 10,
+   "rank_in_group": 11,
    "rank_basis": "其他",
    "position_advice": "--",
    "alert": []
@@ -2422,8 +2461,8 @@
   {
    "symbol": "600273",
    "name": "嘉化能源",
-   "industry": "",
-   "industry_unknown": true,
+   "industry": "化学制品",
+   "industry_unknown": false,
    "possible_bank_insurance": false,
    "data_date": "2026-12-02",
    "close": 5.83,
@@ -2482,7 +2521,7 @@
     "股息≥5%": false
    },
    "gate_fail_cnt": 1,
-   "score_total": 5.0,
+   "score_total": 7.0,
    "score_detail": {
     "detail": {
      "股息": 0,
@@ -2492,7 +2531,7 @@
      "净现比": 0,
      "PB": 4,
      "央企国企": 0,
-     "行业": 0,
+     "行业": 2,
      "买点": 3,
      "盈利成长": 0
     },
@@ -2506,13 +2545,13 @@
       -4
      ]
     ],
-    "total": 5,
+    "total": 7,
     "bonus_max": 103
    },
    "pool": "差一点·等达标",
    "truncated": false,
-   "rank_in_group": 22,
-   "rank_basis": "overall_fallback",
+   "rank_in_group": 12,
+   "rank_basis": "其他",
    "position_advice": "--",
    "alert": []
   }

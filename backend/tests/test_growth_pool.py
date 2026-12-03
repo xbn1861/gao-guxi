@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """成长池硬门槛/打分回归（12-03 拍板，构造样本）。"""
-from app.growth import growth_gate_pass, growth_score
+from app.growth import growth_gate_pass, growth_score, growth_metrics
 
 GCFG = {"div_yield_min": 3.0, "np_cagr_min": 10.0, "np_yoy_positive": True,
         "latest_q_yoy_positive": True, "revenue_cagr_min": 0.0,
@@ -72,6 +72,33 @@ def test_div_data_missing_excluded():
     # 高股息是定义性门槛：股息数据缺失=无法验证 → 出局（与收息池"缺失=无分红"同口径）
     ok, fails = growth_gate_pass(_g(div_yields_3y=[], div_data_missing=True), GCFG)
     assert not ok and "股息数据缺失" in fails
+
+
+def test_div_yield_unit_decimal_cache_to_percent():
+    # 单位回归（12-03 bug）：dividend 缓存「现金分红-股息率」是小数（0.04=4%），
+    # growth_metrics 必须转百分数，否则 0.04 < 3.0 门槛把高股息股全误杀
+    import pandas as pd
+    spot = {"symbol": "600926", "name": "杭州银行", "pe": 5.0, "pb": 0.8,
+            "amount": 10000, "turnover": 1.0, "industry": "银行"}
+    fin = pd.DataFrame([
+        {"报告期": "2022-12-31", "净利润": 1.0e9, "净利润同比增长率": 20.0,
+         "扣非净利润": 0.95e9, "营业总收入": 3.0e9, "每股经营现金流": None, "基本每股收益": None},
+        {"报告期": "2023-12-31", "净利润": 1.2e9, "净利润同比增长率": 20.0,
+         "扣非净利润": 1.15e9, "营业总收入": 3.3e9, "每股经营现金流": None, "基本每股收益": None},
+        {"报告期": "2024-12-31", "净利润": 1.45e9, "净利润同比增长率": 20.8,
+         "扣非净利润": 1.4e9, "营业总收入": 3.5e9, "每股经营现金流": None, "基本每股收益": None},
+        {"报告期": "2025-12-31", "净利润": 1.7e9, "净利润同比增长率": 17.2,
+         "扣非净利润": 1.65e9, "营业总收入": 3.7e9, "每股经营现金流": None, "基本每股收益": None},
+    ])
+    div = pd.DataFrame([
+        {"报告期": "2023-12-31T00:00:00.000", "现金分红-股息率": 0.04},
+        {"报告期": "2024-12-31T00:00:00.000", "现金分红-股息率": 0.045},
+        {"报告期": "2025-12-31T00:00:00.000", "现金分红-股息率": 0.04},
+    ])
+    g = growth_metrics(spot, fin, div, GCFG)
+    assert g["div_yields_3y"] == [4.0, 4.5, 4.0]  # 百分数口径
+    ok, fails = growth_gate_pass(g, GCFG)
+    assert ok, fails  # 股息 4%≥3% 不再被 0.04<3.0 误杀
 
 
 def test_growth_score_denominator_skips_missing():
