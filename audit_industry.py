@@ -66,6 +66,17 @@ def main():
         f"- 口径说明：当前 live 链路中 build_snapshot 的入表行 = 硬门槛达标池"
         f"（`hard_gate_pass`），即下表入表池；阶段1澄清的「约 80 只」是网页映射池"
         f"连续分红口径，非本表数字。",
+    ]
+    # 行业补全率：入表池能从 industry_map 补全行业的比例（补不了标 unknown 回退全体排名）
+    pool_syms = [str(r.get("symbol")).zfill(6) for r in rows]
+    filled = [s for s in pool_syms if s in industry_map]
+    lines += [
+        f"- 行业补全率：{len(filled)}/{len(rows)}"
+        + ("（industry_map 缓存键不覆盖入表池代码段，补全率 0%；"
+           "补不了的标 industry=unknown，分组排名回退 overall_fallback）"
+           if rows and not filled else ""),
+    ]
+    lines += [
         "",
         f"## 入表池行业分布（{len(rows)} 只）",
         "",

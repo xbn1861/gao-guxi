@@ -87,6 +87,8 @@ frontend/public/data.json ──► git push ──► GitHub Actions 构建前�
 > **「位置」口径**：买点位置 = **价格历史分位**（`price_position`，`position.position_basis` 参数化）；PB 五年分位（`pb_percentile`）保留为防价值陷阱辅助加分。低分位不得单独视为安全边际：仅当基本面未恶化（ROE≥`roe_min` ∩ 分红未降 ∩ 覆盖达标，`position_require_fundamentals`）时 PB 低位加分才生效；位置数据缺失时降级为不参与分类，不报错、不当 0 分。
 >
 > **预筛收缩监控**：每次运行输出收缩覆盖率日志（候选数/映射命中/昨日入表补充/兜底命中/覆盖率），覆盖率低于 95%（`mapping_coverage_warn`）告警；映射外候选按比例抽样回捞 `scrape_cont_div_web.py --backfill --ratio 0.2`（保守值，结果写日志，不改变入表规则），逐只节流、失败即停。
+>
+> **分组排名框架**：行业可得时按 `rank_group_map`（银行/保险/其他）分组归一化排名，行级 `rank_in_group`/`rank_basis`；行业缺失（unknown）回退全体排名并标 `rank_basis=overall_fallback`。当前 live 行业字段全空（映射被限流），分组**未生效**，框架仅构造样本+单测验证。
 2. 逐只候选增量更新：财务/分红/现金流/PB历史命中缓存零请求，日K 只补缺失日；10Y 国债收益率全程 1 次。
 3. 价值白马硬门槛过滤 → 五要素打分 → 三池分类，生成 `data.json` 自动提交推送。
 4. GitHub Actions 检测到 push，自动构建前端并部署 Pages。

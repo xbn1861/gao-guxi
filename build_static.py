@@ -125,6 +125,8 @@ def row_to_dict(r: dict) -> dict:
         "score_detail": _json_field(r.get("score_detail"), None),
         "pool": _clean(r.get("pool")),
         "truncated": bool(_clean(r.get("truncated"), False)),
+        "rank_in_group": _clean(r.get("rank_in_group")),
+        "rank_basis": _clean(r.get("rank_basis")),
         "position_advice": _clean(r.get("position_advice")),
         "alert": _json_field(r.get("alert"), []),
     }
@@ -143,6 +145,7 @@ def main() -> None:
 
     now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     try:
+        from app.classifier import rank_groups
         from app.params import bonus_max, load_params
         from app.snapshot import build_snapshot
 
@@ -175,6 +178,8 @@ def main() -> None:
         cap = int(params.get("truncate_cap", 80))
         raw, hard_gate_pass_count, truncated = apply_truncate(raw, cap)
         final_list_count = len(raw)
+        # 分组排名框架：行业可得时按银行/保险/其他分组归一化，缺失回退全体
+        raw = rank_groups(raw, params)
         if truncated:
             logging.warning("硬门槛达标 %d 只超过截断上限 %d，按综合分取前 %d",
                             hard_gate_pass_count, cap, cap)

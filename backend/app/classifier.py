@@ -98,6 +98,43 @@ def classify(m: Metrics, gates: dict, params: dict) -> Tuple[str, str]:
     return POOL_NONE, f"未达标{len(failed)}项"
 
 
+def group_of(industry, group_map: dict):
+    """行业 → 分组名（rank_group_map 键，如 银行/保险）；未命中 → 其他。
+
+    行业缺失（None/空/unknown）→ None（分组退化，回退全体排名）。
+    """
+    if not industry or str(industry) == "unknown":
+        return None
+    for gname, keys in (group_map or {}).items():
+        if any(k in str(industry) for k in keys):
+            return gname
+    return "其他"
+
+
+def rank_groups(rows: list, params: dict) -> list:
+    """分组排名框架：行业可得时按分组归一化排名，行业缺失回退全体排名。
+
+    rows 须已按综合分降序。行级新增 rank_in_group（组内排名 1..n）与
+    rank_basis（分组名，行业缺失时 overall_fallback）。就地修改并返回 rows。
+    分组规则参数化（rank_group_map），默认保守：银行/保险/其他。
+    """
+    group_map = params.get("rank_group_map", {})
+    groups: dict = {}
+    for i, r in enumerate(rows, 1):
+        g = group_of(r.get("industry"), group_map)
+        if g is None:
+            # 行业缺失：回退全体排名（overall_fallback），不当 0 分不报错
+            r["rank_in_group"] = i
+            r["rank_basis"] = "overall_fallback"
+        else:
+            r["rank_basis"] = g
+            groups.setdefault(g, []).append(i)
+    for idxs in groups.values():
+        for rank, i in enumerate(idxs, 1):
+            rows[i - 1]["rank_in_group"] = rank
+    return rows
+
+
 def position_advice(pool: str, pos: Optional[float], params: dict) -> str:
     """位置建议（阈值来自配置）：攒股池 ≤batch 从容分批；≥wait 等回调。"""
     pos_cfg = params.get("position", {})
