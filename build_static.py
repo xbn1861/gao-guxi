@@ -189,6 +189,7 @@ def main() -> None:
             raw.sort(key=lambda x: x["score_total"], reverse=True)
             pe_source, source_mixed = "", False
             growth_data = None  # demo 离线，无成长池
+            quality_data = None  # demo 离线，无质量白马池
         else:
             from app.fetcher import fetch_10y_yield
             teny = fetch_10y_yield(params.get("display", {}).get("teny_fallback", 2.0))
@@ -217,6 +218,18 @@ def main() -> None:
                 logging.warning("成长池生成失败: %s", e)
                 growth_data = None
 
+            # 质量白马池（ROE+盈利质量，独立筛选/排名，不与收息/成长混算）
+            quality_data = None
+            try:
+                from app.quality import build_quality_pool
+                qp = build_quality_pool(spot_df, params)
+                quality_data = _clean_deep(qp)
+                logging.info("质量白马池 %d 只（海选 %d，差点达标 %d）",
+                             len(qp["passed"]), qp["candidates"], len(qp["near_miss"]))
+            except Exception as e:
+                logging.warning("质量白马池生成失败: %s", e)
+                quality_data = None
+
         # 「80只」三口径：hard_gate_pass=***；
         # truncate_cap=分数截断上限；final_list=最终入表数（截断后自然浮动不凑数）
         cap = int(params.get("truncate_cap", 80))
@@ -243,6 +256,7 @@ def main() -> None:
             "final_list_count": final_list_count,
             "industry_unknown_count": sum(1 for row in data_rows if row["industry_unknown"]),
             "growth": growth_data,
+            "quality": quality_data,
             "rows": data_rows,
         }
         logging.info("共 %d 行候选", len(data["rows"]))

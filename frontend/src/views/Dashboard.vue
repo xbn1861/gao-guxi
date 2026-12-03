@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import DisclaimerBar from '../components/DisclaimerBar.vue'
 import GrowthTable from '../components/GrowthTable.vue'
+import QualityTable from '../components/QualityTable.vue'
 import SnapshotTable from '../components/SnapshotTable.vue'
 import StockDrawer from '../components/StockDrawer.vue'
 import TopBar from '../components/TopBar.vue'
@@ -9,7 +10,7 @@ import { useSnapshot } from '../composables/useSnapshot'
 
 const { state, load } = useSnapshot()
 
-const strategy = ref('收息池')   // 双策略切换：收息池（求稳）/ 成长池（求进）
+const strategy = ref('收息池')   // 三策略切换：收息池（求稳）/ 成长池（求进）/ 质量白马池（求质）
 const pool = ref('全部')       // 池别过滤
 const pos = ref('全部')        // 价格位置过滤
 const selected = ref(null)     // 抽屉选中的行
@@ -99,6 +100,9 @@ onMounted(() => load())
           <button :class="strategy === '成长池' ? 'on' : ''" @click="strategy = '成长池'">
             🚀 成长池<span class="seg-count">{{ state.growth?.passed?.length ?? 0 }}</span>
           </button>
+          <button :class="strategy === '质量白马池' ? 'on' : ''" @click="strategy = '质量白马池'">
+            💎 质量白马池<span class="seg-count">{{ state.quality?.passed?.length ?? 0 }}</span>
+          </button>
         </div>
       </div>
 
@@ -137,8 +141,12 @@ onMounted(() => load())
       <SnapshotTable :rows="visible" @select="selected = $event" />
       </template>
 
-      <template v-else>
+      <template v-else-if="strategy === '成长池'">
         <GrowthTable :growth="state.growth" />
+      </template>
+
+      <template v-else>
+        <QualityTable :quality="state.quality" />
       </template>
     </main>
 

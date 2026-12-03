@@ -501,5 +501,39 @@
       "bonus_cont_div": 3,
       "bonus_deduct_cagr": 2
     }
+  },
+  "quality": {
+    "enabled": true,
+    "pb_max": 5.0,
+    "pe_max": 40.0,
+    "amount_min": 5000000.0,
+    "roe_min": 15.0,
+    "revenue_cagr_min": 0.0,
+    "np_cagr_min": 0.0,
+    "cont_div_years_min": 5,
+    "payout_min": 30.0,
+    "payout_max": 70.0,
+    "deduct_ratio_min": 0.7,
+    "ocf_to_np_min": 0.8,
+    "revenue_decline_max": -10.0,
+    "roe_vol_low": 5.0,
+    "bonus_soe": 5,
+    "soe_name_keywords": [
+      "中国",
+      "中铁",
+      "中交",
+      "中建",
+      "中船",
+      "中航",
+      "中煤",
+      "中油",
+      "中石化",
+      "华润",
+      "招商局",
+      "国电",
+      "华电",
+      "大唐",
+      "华能"
+    ]
   }
 }
