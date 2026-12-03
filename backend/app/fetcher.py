@@ -242,7 +242,8 @@ def _hist_east(symbol: str, start: str, end: str, adjust: str) -> pd.DataFrame:
     fn = getattr(ak, "stock_zh_a_hist_em", None) or getattr(ak, "stock_zh_a_hist", None)
     if fn is None:
         raise RuntimeError("akshare 无个股日K接口")
-    return _retry(fn, symbol=symbol, period="daily",
+    # 东财 push2/F10 限流源：失败即停不重试（重试探测会续长封禁，2026-12-03 纪律）
+    return _retry(fn, n=1, symbol=symbol, period="daily",
                   start_date=start, end_date=end, adjust=adjust)
 
 
@@ -263,7 +264,7 @@ def fetch_hist(symbol: str, start: str, end: str, adjust: str = "qfq") -> pd.Dat
 
 def _div_east(symbol: str) -> pd.DataFrame:
     import akshare as ak
-    df = _retry(ak.stock_fhps_detail_em, symbol=symbol)
+    df = _retry(ak.stock_fhps_detail_em, n=1, symbol=symbol)
     if df is not None and not df.empty and "每股股利" not in df.columns:
         # 东财新口径：「现金分红-现金分红比例」= 每10股派息(元) → 派生每股股利(元)
         # （12-03 实测：缺此派生列整条分红源链被校验拒收，80 只全 miss）
@@ -331,7 +332,7 @@ def _exchange_prefix(symbol: str) -> str:
 
 def _cf_east(symbol: str) -> pd.DataFrame:
     import akshare as ak
-    return _retry(ak.stock_cash_flow_sheet_by_report_em,
+    return _retry(ak.stock_cash_flow_sheet_by_report_em, n=1,
                   symbol=f"{_exchange_prefix(symbol)}{symbol}")
 
 
@@ -357,7 +358,7 @@ def _pb_hist_lg(symbol: str):
 def _pb_hist_em(symbol: str) -> pd.DataFrame:
     """东财个股估值历史（stock_value_em）：数据日期/市净率 → trade_date/pb。"""
     import akshare as ak
-    df = _retry(ak.stock_value_em, symbol=symbol)
+    df = _retry(ak.stock_value_em, n=1, symbol=symbol)
     if df is None or df.empty:
         return df
     df = df.rename(columns={"数据日期": "trade_date", "市净率": "pb"})

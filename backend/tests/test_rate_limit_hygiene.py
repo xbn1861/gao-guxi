@@ -59,3 +59,21 @@ def test_industry_map_uses_session():
     """行业映射两源必须走 Session 复用连接（fetcher.py）。"""
     src = (ROOT / "backend" / "app" / "fetcher.py").read_text(encoding="utf-8")
     assert src.count("requests.Session()") >= 2, "行业映射应走 Session 复用连接"
+
+
+def test_eastmoney_fetch_no_retry():
+    """东财限流源（push2/F10）必须失败即停：_retry n=1，不重试探测。
+
+    被封期间继续请求会延长封禁（2026-12-03 行业映射改造实测），
+    非东财源（新浪/同花顺/乐咕/腾讯）保留重试。
+    """
+    src = (ROOT / "backend" / "app" / "fetcher.py").read_text(encoding="utf-8")
+    em_fns = ("_hist_east", "_div_east", "_cf_east", "_pb_hist_em")
+    lines = src.splitlines()
+    for fn in em_fns:
+        start = next(i for i, ln in enumerate(lines) if ln.startswith(f"def {fn}"))
+        end = next((i for i, ln in enumerate(lines[start + 1:], start + 1)
+                    if ln.startswith("def ")), len(lines))
+        body = "\n".join(lines[start:end])
+        assert "_retry(" in body and "n=1" in body, (
+            f"{fn} 应对东财限流源失败即停（_retry n=1），不得重试探测")
