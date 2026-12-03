@@ -38,8 +38,8 @@ onMounted(() => {
     <div class="mx-auto flex max-w-[1200px] flex-wrap items-center gap-x-5 gap-y-2">
       <div class="flex items-center gap-2">
         <span class="text-lg">📈</span>
-        <span class="text-base font-semibold tracking-tight">A股高股息监测</span>
-        <span class="rounded-full border border-terminal-line px-2 py-px text-[11px] text-terminal-gray">攒股收息</span>
+        <span class="text-base font-semibold tracking-tight">三池点金</span>
+        <span class="rounded-full border border-terminal-line px-2 py-px text-[11px] text-terminal-gray">稳者收息 · 进者逐涨 · 质者藏锋</span>
       </div>
 
       <div class="text-sm text-terminal-gray">

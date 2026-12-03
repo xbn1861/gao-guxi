@@ -81,12 +81,13 @@ onMounted(() => load())
           class="bg-gradient-to-r bg-clip-text text-3xl font-semibold tracking-tight text-transparent"
           style="background-image: linear-gradient(90deg, var(--grad-from), var(--grad-to))"
         >
-          A股高股息监测
+          三池点金
         </h1>
         <div class="mt-2 text-sm text-terminal-gray">
-          攒股收息 · 入表
+          稳者收息 · 进者逐涨 · 质者藏锋 ｜ 🛟
           <span class="tabular-nums text-terminal-red">{{ stats.zangu ?? 0 }}</span>
-          / 候选 <span class="tabular-nums">{{ stats.total ?? 0 }}</span>
+          / 🚀 <span class="tabular-nums">{{ state.growth?.passed?.length ?? 0 }}</span>
+          / 💎 <span class="tabular-nums">{{ state.quality?.passed?.length ?? 0 }}</span>
           <template v-if="dataDate"> · 数据截至 <span class="tabular-nums">{{ dataDate }}</span></template>
         </div>
       </section>
