@@ -98,8 +98,8 @@ def test_bank_denominator_per_stock_two_scenarios():
     m_real = Metrics(symbol="000001", name="平安银行", industry="银行", is_bank=True,
                      close=5.0, pb=0.6, dividend_yield=6.5, cont_div_years=12,
                      sustainable_yield=5.0, yield_basis="median_3y",
-                     coverage_ocf=1.2, coverage_fcf=None, roe_3y=11.5, div_yoy=8,
-                     payout_ratio=30, np_yoy=2)
+                     coverage_ocf=1.2, coverage_fcf=None, ocf_to_np=8.37,
+                     roe_3y=11.5, div_yoy=8, payout_ratio=30, np_yoy=2)
     assert bonus_max(PARAMS, m=m_real) == 91
     # 场景2 构造样本：fcf_cover=0.8 可得 → 剔12+净现比13 → 分母78
     m_cons = Metrics(symbol="601398", name="工商银行", industry="银行", is_bank=True,
