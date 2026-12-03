@@ -1,466 +1,483 @@
 {
- "version": "2.3",
- "truncate_cap": 80,
- "growth_years": 3,
- "stale_rule_mode": "replace",
- "deduct_cap": 20,
- "sensitivity_warn": 0.7,
- "coverage_stability": {
-   "enabled": true,
-   "points": 6
- },
- "rank_group_map": {
-   "银行": ["银行"],
-   "保险": ["保险", "多元化金融"]
- },
- "description": "攒股收息策略参数：所有门槛/权重/阈值集中于此，修改后无需改代码，重跑即生效；cache 段为数据缓存 TTL（天）。参数注释：value_gate.sustainable_yield_min=可持续股息率门槛(近3年分红中位数或最低/当前总市值)；sustainable_years=统计窗口；sustainable_mode=median主口径/min保守口径；cont_merge=连续分红双源合并(min保守/max)；single_source_deduct=单源连续分红降权(默认0=临时观察值，基于2026-12-03影响面出池0只，待观察；若后续双源不一致扩大需重估)；mapping_coverage_warn=映射覆盖率告警阈值；prefilter.pe_max=PE_TTM上限(银保用pe_max_fi=30，行业分组经验值：银行PE中枢5~8、保险10~15，30为分组宽上限防误杀，非精确行业分位)；coverage_min=覆盖约束(近3年OCF或FCF/分红中位数,银保豁免)；truncate_cap=分数截断上限(硬门槛达标超过时按综合分取前N并打标truncated,不足不凑数,80=上限非固定入表数,最终入表随行情与门禁浮动)；payout_min/payout_max已降为评分项(bonus.payout_ratio)不再硬卡；vetoes.suspicious_special_dividend=疑似特别分红标记(仅展示不设硬门槛)",
- "gates": [
-  {
-   "key": "pb",
-   "label": "PB≤1",
-   "field": "pb",
-   "op": "<=",
-   "value": 1.0
+  "version": "2.3",
+  "truncate_cap": 80,
+  "growth_years": 3,
+  "stale_rule_mode": "replace",
+  "deduct_cap": 20,
+  "sensitivity_warn": 0.7,
+  "coverage_stability": {
+    "enabled": true,
+    "points": 6
   },
-  {
-   "key": "pe",
-   "label": "PE≤15",
-   "field": "pe",
-   "op": "between",
-   "value": [
-    0.0001,
-    15.0
-   ]
-  },
-  {
-   "key": "turnover",
-   "label": "换手≤1%",
-   "field": "turnover",
-   "op": "<=",
-   "value": 1.0
-  },
-  {
-   "key": "div_yield",
-   "label": "股息≥5%",
-   "field": "dividend_yield",
-   "op": ">=",
-   "value": 5.0
-  }
- ],
- "bonus": [
-  {
-   "key": "dividend_yield",
-   "label": "股息",
-   "field": "dividend_yield",
-   "type": "tiers",
-   "direction": "higher",
-   "tiers": [
-    [
-     6.0,
-     12
+  "rank_group_map": {
+    "银行": [
+      "银行"
     ],
-    [
-     5.0,
-     9
-    ],
-    [
-     4.0,
-     6
+    "保险": [
+      "保险",
+      "多元化金融"
     ]
-   ]
   },
-  {
-   "key": "cont_div_years",
-   "label": "连续分红",
-   "field": "cont_div_years",
-   "type": "tiers",
-   "direction": "higher",
-   "tiers": [
-    [
-     20,
-     12
-    ],
-    [
-     15,
-     10
-    ],
-    [
-     12,
-     6
-    ],
-    [
-     10,
-     4
-    ]
-   ]
-  },
-  {
-   "key": "div_growth",
-   "label": "分红增长",
-   "field": "div_yoy",
-   "type": "tiers",
-   "direction": "higher",
-   "tiers": [
-    [
-     30,
-     12
-    ],
-    [
-     15,
-     9
-    ],
-    [
-     5,
-     6
-    ],
-    [
-     0.01,
-     3
-    ]
-   ]
-  },
-  {
-   "key": "payout_ratio",
-   "label": "分红率",
-   "field": "payout_ratio",
-   "type": "tiers",
-   "direction": "higher",
-   "tiers": [
-    [
-     90,
-     0
-    ],
-    [
-     70,
-     4
-    ],
-    [
-     30,
-     6
-    ],
-    [
-     0,
-     0
-    ]
-   ]
-  },
-  {
-   "key": "roe_3y",
-   "label": "ROE三年",
-   "field": "roe_3y",
-   "type": "tiers",
-   "direction": "higher",
-   "tiers": [
-    [
-     15,
-     10
-    ],
-    [
-     12,
-     8
-    ],
-    [
-     10,
-     6
-    ],
-    [
-     0,
-     2
-    ]
-   ]
-  },
-  {
-   "key": "fcf_cover",
-   "label": "FCF覆盖",
-   "field": "fcf_cover",
-   "type": "tiers",
-   "direction": "higher",
-   "exempt_if": "is_bank",
-   "tiers": [
-    [
-     1.5,
-     12
-    ],
-    [
-     1.2,
-     9
-    ],
-    [
-     1.0,
-     6
-    ]
-   ]
-  },
-  {
-   "key": "ocf_to_np",
-   "label": "净现比",
-   "field": "ocf_to_np",
-   "type": "tiers",
-   "direction": "higher",
-   "exempt_if": "is_bank",
-   "tiers": [
-    [
-     1.2,
-     13
-    ],
-    [
-     1.0,
-     10
-    ],
-    [
-     0.8,
-     7
-    ],
-    [
-     0,
-     3
-    ]
-   ]
-  },
-  {
-   "key": "pb",
-   "label": "PB",
-   "field": "pb",
-   "type": "tiers",
-   "direction": "lower",
-   "min_value": 0.0,
-   "tiers": [
-    [
-     0.5,
-     8
-    ],
-    [
-     0.7,
-     6
-    ],
-    [
-     1.0,
-     4
-    ],
-    [
-     100000,
-     1
-    ]
-   ]
-  },
-  {
-   "key": "csoe",
-   "label": "央企国企",
-   "field": "is_csoe",
-   "type": "bool",
-   "points": 2
-  },
-  {
-   "key": "industry",
-   "label": "行业",
-   "field": "industry",
-   "type": "set",
-   "default": 0,
-   "map": {
-    "银行": 3,
-    "保险": 3,
-    "电力": 3,
-    "公路铁路": 3,
-    "港口航运": 3,
-    "石油石化": 3,
-    "煤炭开采加工": 3,
-    "通信服务": 3,
-    "公用事业": 3,
-    "燃气": 3,
-    "交通运输": 2,
-    "化学制品": 2
-   }
-  },
-  {
-   "key": "buy_point",
-   "label": "买点",
-   "field": "price_position",
-   "type": "tiers",
-   "direction": "lower",
-   "tiers": [
-    [
-     30,
-     3
-    ],
-    [
-     50,
-     2
-    ],
-    [
-     100000,
-     0
-    ]
-   ]
-  },
-  {
-   "key": "np_yoy",
-   "label": "盈利成长",
-   "field": "np_yoy",
-   "type": "tiers",
-   "direction": "higher",
-   "tiers": [
-    [
-     30,
-     10
-    ],
-    [
-     10,
-     8
-    ],
-    [
-     0,
-     5
-    ]
-   ]
-  }
- ],
- "deductions": [
-  {
-   "label": "区域银行",
-   "field": "is_regional_bank",
-   "op": "==",
-   "value": true,
-   "points": -8
-  },
-  {
-   "label": "减息",
-   "field": "div_yoy",
-   "op": "<",
-   "value": -30,
-   "points": -10
-  },
-  {
-   "label": "杠杆高",
-   "field": "debt_ratio",
-   "op": ">",
-   "value": 75,
-   "unless": "is_bank",
-   "points": -4
-  },
-  {
-   "label": "盈降",
-   "field": "np_yoy",
-   "op": "<",
-   "value": 0,
-   "points": -4
-  },
-  {
-   "label": "零增长",
-   "field": "div_yoy",
-   "op": "between",
-   "value": [
-    -30,
-    0
-   ],
-   "points": -6
-  },
-  {
-   "label": "历史分红断档",
-   "field": "div_gap_count",
-   "op": ">=",
-   "value": 1,
-   "points": -10
-  }
- ],
- "vetoes": {
-  "suspicious_special_dividend": {
-   "payout_max": 100,
-   "div_yoy_max": 100,
-   "tag": "疑似特别分红"
-  },
-  "industry_blacklist": [
-   "房地产开发",
-   "房地产服务",
-   "房地产经纪服务",
-   "教育",
-   "游戏",
-   "纺织服装",
-   "服装家纺",
-   "造纸",
-   "化学纤维",
-   "一般零售"
+  "description": "攒股收息策略参数：所有门槛/权重/阈值集中于此，修改后无需改代码，重跑即生效；cache 段为数据缓存 TTL（天）。参数注释：value_gate.sustainable_yield_min=可持续股息率门槛(近3年分红中位数或最低/当前总市值)；sustainable_years=统计窗口；sustainable_mode=median主口径/min保守口径；cont_merge=连续分红双源合并(min保守/max)；single_source_deduct=单源连续分红降权(默认0=临时观察值，基于2026-12-03影响面出池0只，待观察；若后续双源不一致扩大需重估)；mapping_coverage_warn=映射覆盖率告警阈值；prefilter.pe_max=PE_TTM上限(银保用pe_max_fi=30，行业分组经验值：银行PE中枢5~8、保险10~15，30为分组宽上限防误杀，非精确行业分位)；coverage_min=覆盖约束(近3年OCF或FCF/分红中位数,银保豁免)；truncate_cap=分数截断上限(硬门槛达标超过时按综合分取前N并打标truncated,不足不凑数,80=上限非固定入表数,最终入表随行情与门禁浮动)；payout_min/payout_max已降为评分项(bonus.payout_ratio)不再硬卡；vetoes.suspicious_special_dividend=疑似特别分红标记(仅展示不设硬门槛)",
+  "gates": [
+    {
+      "key": "pb",
+      "label": "PB≤1",
+      "field": "pb",
+      "op": "<=",
+      "value": 1.0
+    },
+    {
+      "key": "pe",
+      "label": "PE≤15",
+      "field": "pe",
+      "op": "between",
+      "value": [
+        0.0001,
+        15.0
+      ]
+    },
+    {
+      "key": "turnover",
+      "label": "换手≤1%",
+      "field": "turnover",
+      "op": "<=",
+      "value": 1.0
+    },
+    {
+      "key": "div_yield",
+      "label": "股息≥5%",
+      "field": "dividend_yield",
+      "op": ">=",
+      "value": 5.0
+    }
   ],
-  "fake_high_yield": {
-   "div_yield_min": 15.0,
-   "pe_min": 60.0,
-   "tag": "异常高息",
-   "alert": true
+  "bonus": [
+    {
+      "key": "dividend_yield",
+      "label": "股息",
+      "field": "dividend_yield",
+      "type": "tiers",
+      "direction": "higher",
+      "tiers": [
+        [
+          6.0,
+          12
+        ],
+        [
+          5.0,
+          9
+        ],
+        [
+          4.0,
+          6
+        ]
+      ]
+    },
+    {
+      "key": "cont_div_years",
+      "label": "连续分红",
+      "field": "cont_div_years",
+      "type": "tiers",
+      "direction": "higher",
+      "tiers": [
+        [
+          20,
+          12
+        ],
+        [
+          15,
+          10
+        ],
+        [
+          12,
+          6
+        ],
+        [
+          10,
+          4
+        ]
+      ]
+    },
+    {
+      "key": "div_growth",
+      "label": "分红增长",
+      "field": "div_yoy",
+      "type": "tiers",
+      "direction": "higher",
+      "tiers": [
+        [
+          30,
+          12
+        ],
+        [
+          15,
+          9
+        ],
+        [
+          5,
+          6
+        ],
+        [
+          0.01,
+          3
+        ]
+      ]
+    },
+    {
+      "key": "payout_ratio",
+      "label": "分红率",
+      "field": "payout_ratio",
+      "type": "tiers",
+      "direction": "higher",
+      "tiers": [
+        [
+          90,
+          0
+        ],
+        [
+          70,
+          4
+        ],
+        [
+          30,
+          6
+        ],
+        [
+          0,
+          0
+        ]
+      ]
+    },
+    {
+      "key": "roe_3y",
+      "label": "ROE三年",
+      "field": "roe_3y",
+      "type": "tiers",
+      "direction": "higher",
+      "tiers": [
+        [
+          15,
+          10
+        ],
+        [
+          12,
+          8
+        ],
+        [
+          10,
+          6
+        ],
+        [
+          0,
+          2
+        ]
+      ]
+    },
+    {
+      "key": "fcf_cover",
+      "label": "FCF覆盖",
+      "field": "fcf_cover",
+      "type": "tiers",
+      "direction": "higher",
+      "exempt_if": "is_bank",
+      "tiers": [
+        [
+          1.5,
+          12
+        ],
+        [
+          1.2,
+          9
+        ],
+        [
+          1.0,
+          6
+        ]
+      ]
+    },
+    {
+      "key": "ocf_to_np",
+      "label": "净现比",
+      "field": "ocf_to_np",
+      "type": "tiers",
+      "direction": "higher",
+      "exempt_if": "is_bank",
+      "tiers": [
+        [
+          1.2,
+          13
+        ],
+        [
+          1.0,
+          10
+        ],
+        [
+          0.8,
+          7
+        ],
+        [
+          0,
+          3
+        ]
+      ]
+    },
+    {
+      "key": "pb",
+      "label": "PB",
+      "field": "pb",
+      "type": "tiers",
+      "direction": "lower",
+      "min_value": 0.0,
+      "tiers": [
+        [
+          0.5,
+          8
+        ],
+        [
+          0.7,
+          6
+        ],
+        [
+          1.0,
+          4
+        ],
+        [
+          100000,
+          1
+        ]
+      ]
+    },
+    {
+      "key": "csoe",
+      "label": "央企国企",
+      "field": "is_csoe",
+      "type": "bool",
+      "points": 2
+    },
+    {
+      "key": "industry",
+      "label": "行业",
+      "field": "industry",
+      "type": "set",
+      "default": 0,
+      "map": {
+        "银行": 3,
+        "保险": 3,
+        "电力": 3,
+        "公路铁路": 3,
+        "港口航运": 3,
+        "石油石化": 3,
+        "煤炭开采加工": 3,
+        "通信服务": 3,
+        "公用事业": 3,
+        "燃气": 3,
+        "交通运输": 2,
+        "化学制品": 2
+      }
+    },
+    {
+      "key": "buy_point",
+      "label": "买点",
+      "field": "price_position",
+      "type": "tiers",
+      "direction": "lower",
+      "tiers": [
+        [
+          30,
+          3
+        ],
+        [
+          50,
+          2
+        ],
+        [
+          100000,
+          0
+        ]
+      ]
+    },
+    {
+      "key": "np_yoy",
+      "label": "盈利成长",
+      "field": "np_yoy",
+      "type": "tiers",
+      "direction": "higher",
+      "tiers": [
+        [
+          30,
+          10
+        ],
+        [
+          10,
+          8
+        ],
+        [
+          0,
+          5
+        ]
+      ]
+    }
+  ],
+  "deductions": [
+    {
+      "label": "区域银行",
+      "field": "is_regional_bank",
+      "op": "==",
+      "value": true,
+      "points": -8
+    },
+    {
+      "label": "减息",
+      "field": "div_yoy",
+      "op": "<",
+      "value": -30,
+      "points": -10
+    },
+    {
+      "label": "杠杆高",
+      "field": "debt_ratio",
+      "op": ">",
+      "value": 75,
+      "unless": "is_bank",
+      "points": -4
+    },
+    {
+      "label": "盈降",
+      "field": "np_yoy",
+      "op": "<",
+      "value": 0,
+      "points": -4
+    },
+    {
+      "label": "零增长",
+      "field": "div_yoy",
+      "op": "between",
+      "value": [
+        -30,
+        0
+      ],
+      "points": -6
+    },
+    {
+      "label": "历史分红断档",
+      "field": "div_gap_count",
+      "op": ">=",
+      "value": 1,
+      "points": -10
+    }
+  ],
+  "vetoes": {
+    "suspicious_special_dividend": {
+      "payout_max": 100,
+      "div_yoy_max": 100,
+      "tag": "疑似特别分红"
+    },
+    "industry_blacklist": [
+      "房地产开发",
+      "房地产服务",
+      "房地产经纪服务",
+      "教育",
+      "游戏",
+      "纺织服装",
+      "服装家纺",
+      "造纸",
+      "化学纤维",
+      "一般零售"
+    ],
+    "fake_high_yield": {
+      "div_yield_min": 15.0,
+      "pe_min": 60.0,
+      "tag": "异常高息",
+      "alert": true
+    },
+    "no_recent_dividend": {
+      "exclude": true
+    },
+    "div_gap": {
+      "window_years": 5,
+      "deduct_per_gap": 10,
+      "exclude_from_pool": false
+    }
   },
-  "no_recent_dividend": {
-   "exclude": true
+  "prefilter": {
+    "pb_max": 1.3,
+    "pe_max": 20.0,
+    "pe_max_fi": 30.0,
+    "turnover_max": 1.5,
+    "amount_min": 5000000.0,
+    "skip_suspended": true,
+    "skip_st": true
   },
-  "div_gap": {
-   "window_years": 5,
-   "deduct_per_gap": 10,
-   "exclude_from_pool": false
+  "value_gate": {
+    "enabled": true,
+    "cont_div_min": 10,
+    "yield_min": 4.0,
+    "payout_min": 30,
+    "payout_max": 70,
+    "coverage_min": 1.0,
+    "sustainable_yield_min": 4.0,
+    "sustainable_years": 3,
+    "sustainable_mode": "median",
+    "cont_merge": "min",
+    "single_source_deduct": 0,
+    "mapping_coverage_warn": 0.95
+  },
+  "fetcher": {
+    "symbol_interval": 0.3,
+    "bs_fin_year_window": 5,
+    "bs_div_year_window": 12,
+    "bs_cf_year_window": 3
+  },
+  "cashflow_quality": {
+    "min_ocf_to_np": 0.8,
+    "tag": "现金流恶化",
+    "deduct": 0,
+    "exempt_banks": false
+  },
+  "pb_percentile": {
+    "window_years": 5,
+    "low_pct": 0.1,
+    "points": 5,
+    "label": "PB历史低位"
+  },
+  "pools": {
+    "quality": {
+      "pb_min": 1.0,
+      "pe_max": 25.0,
+      "debt_max": 35.0,
+      "np_yoy_min": 0.0
+    }
+  },
+  "position": {
+    "position_basis": "price_position",
+    "position_basis_note": "买点=价格历史分位(price_position)；PB五年分位(pb_percentile)保留为防价值陷阱辅助加分",
+    "position_low": 40.0,
+    "position_require_fundamentals": true,
+    "roe_min": 10.0,
+    "batch": 40.0,
+    "wait": 90.0
+  },
+  "display": {
+    "roe_gold": 10.0,
+    "roe_green": 15.0,
+    "teny_fallback": 2.0
+  },
+  "cache": {
+    "fundamental_ttl_days": 5,
+    "pb_hist_ttl_days": 5,
+    "kline_max_stale_days": 30
+  },
+  "review": {
+    "git_log_limit": 250,
+    "_comment_git_log_limit": "阶段5：回测扫描的 data.json git 快照数上限（250份约覆盖12个月）",
+    "cost_buy_pct": 0.0003,
+    "_comment_cost_buy_pct": "阶段5：买入成本（佣金0.03%，保守默认）",
+    "cost_sell_pct": 0.0008,
+    "_comment_cost_sell_pct": "阶段5：卖出成本（佣金0.03%+印花税0.05%，保守默认）",
+    "div_missing_warn": 0.3,
+    "_comment_div_missing_warn": "阶段5：分红缓存缺失比例超过该阈值时该分段标\"统计效力不足\"（默认30%）",
+    "benchmark": "equal_weight",
+    "_comment_benchmark": "阶段5：回测基准；equal_weight=全样本等权内部对照（指数K线缓存不可得，沪深300/中证红利挂账外源）"
   }
- },
- "prefilter": {
-  "pb_max": 1.3,
-  "pe_max": 20.0,
-  "pe_max_fi": 30.0,
-  "turnover_max": 1.5,
-  "amount_min": 5000000.0,
-  "skip_suspended": true,
-  "skip_st": true
- },
- "value_gate": {
-  "enabled": true,
-  "cont_div_min": 10,
-  "yield_min": 4.0,
-  "payout_min": 30,
-  "payout_max": 70,
-  "coverage_min": 1.0,
-  "sustainable_yield_min": 4.0,
-  "sustainable_years": 3,
-  "sustainable_mode": "median",
-  "cont_merge": "min",
-  "single_source_deduct": 0,
-  "mapping_coverage_warn": 0.95
- },
- "fetcher": {
-  "symbol_interval": 0.3,
-  "bs_fin_year_window": 5,
-  "bs_div_year_window": 12,
-  "bs_cf_year_window": 3
- },
- "cashflow_quality": {
-  "min_ocf_to_np": 0.8,
-  "tag": "现金流恶化",
-  "deduct": 0,
-  "exempt_banks": false
- },
- "pb_percentile": {
-  "window_years": 5,
-  "low_pct": 0.1,
-  "points": 5,
-  "label": "PB历史低位"
- },
- "pools": {
-  "quality": {
-   "pb_min": 1.0,
-   "pe_max": 25.0,
-   "debt_max": 35.0,
-   "np_yoy_min": 0.0
-  }
- },
- "position": {
-  "position_basis": "price_position",
-  "position_basis_note": "买点=价格历史分位(price_position)；PB五年分位(pb_percentile)保留为防价值陷阱辅助加分",
-  "position_low": 40.0,
-  "position_require_fundamentals": true,
-  "roe_min": 10.0,
-  "batch": 40.0,
-  "wait": 90.0
- },
- "display": {
-  "roe_gold": 10.0,
-  "roe_green": 15.0,
-  "teny_fallback": 2.0
- },
- "cache": {
-  "fundamental_ttl_days": 5,
-  "pb_hist_ttl_days": 5,
-  "kline_max_stale_days": 30
- }
 }
