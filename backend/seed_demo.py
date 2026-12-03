@@ -10,7 +10,7 @@ from datetime import date
 from app.classifier import build_tags, check_gates, classify, position_advice
 from app.fetcher import fetch_10y_yield
 from app.models import DailySnapshot, SessionLocal, init_db
-from app.params import load_params
+from app.params import bonus_max, load_params
 from app.scoring import Metrics, total_score
 
 
@@ -58,6 +58,9 @@ def demo_rows(params: dict) -> list:
     for m in metrics:
         gates = check_gates(m, params)
         score = total_score(m, params)
+        # 与 build_snapshot 一致：bonus_max_grouped 开启时按逐股分母
+        bmax_group = (bonus_max(params, m=m) if params.get("bonus_max_grouped")
+                      else bonus_max(params))
         tags, alerts = build_tags(m, params)
         pool, reason = classify(m, gates, params)
         rows.append({
@@ -69,6 +72,7 @@ def demo_rows(params: dict) -> list:
             "price_position": m.price_position, "payout_ratio": m.payout_ratio,
             "ocf_to_np": m.ocf_to_np, "no_recent_dividend": m.no_recent_dividend,
             "score_total": score["total"], "tags": "/".join(tags) or "-",
+            "bonus_max_group": bmax_group,
             "pool": pool, "position_advice": position_advice(pool, m.price_position, params),
             "alert": alerts, "reason": reason, "score_detail": score,
             "gates": gates,
@@ -101,6 +105,7 @@ def demo_snapshot_rows(params: dict, teny: float) -> list:
             "gate_fail_cnt": sum(1 for ok in r["gates"].values() if not ok),
             "score_total": r["score_total"],
             "bonus_max": r["score_detail"].get("bonus_max", 105),
+            "bonus_max_group": r["bonus_max_group"],
             "score_detail": json.dumps(r["score_detail"], ensure_ascii=False),
             "alert": json.dumps(r["alert"], ensure_ascii=False),
             "pool": r["pool"], "position_advice": r["position_advice"],

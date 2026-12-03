@@ -66,6 +66,20 @@ def test_diversified_finance_not_exempt():
     assert bonus_max(PARAMS, m=m) == 103
 
 
+def test_demo_rows_bonus_max_group():
+    # demo/preview 路径（seed_demo）与 build_snapshot 同步：输出行含 bonus_max_group，
+    # 非银保=103；demo 银保样本（工行/江苏银行）fcf_cover 缺失被豁免 → 分母 91
+    # （103−FCF覆盖12，净现比可得仍计入），与 _exempted"确实算不出才豁免"一致
+    from seed_demo import demo_rows
+    rows = demo_rows(PARAMS)
+    assert rows, "demo_rows 不应为空"
+    by_name = {r["name"]: r["bonus_max_group"] for r in rows}
+    assert by_name["工商银行"] == 91   # 银保：fcf_cover 缺失豁免12，净现比13计入
+    assert by_name["江苏银行"] == 91
+    assert by_name["中国神华"] == 103  # 非银保
+    assert all(r["bonus_max_group"] in (91, 103) for r in rows)
+
+
 def test_div_total_by_record_date():
     # 阶段6拍板：分红按股权登记日截取——"入表前报告期、入表后登记日"的分红
     # 必须计入（旧报告期口径会漏）；登记日缺失回退报告期；不重复计算
