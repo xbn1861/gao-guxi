@@ -29,6 +29,8 @@ const COLUMNS = [
   { key: 'cont_div_years', label: '连续分红', hide: '' },
   { key: 'div_yoy', label: '分红同比', hide: 'hidden md:table-cell' },
   { key: 'ocf_to_np', label: '净现比', hide: 'hidden md:table-cell' },
+  { key: 'revenue_cagr_3y', label: '营收CAGR%', hide: '' },
+  { key: 'ocf_cover_div_3y', label: 'OCF覆盖股息', hide: '' },
 ]
 
 /* 可持续股息率口径标注（yield_basis） */
@@ -52,6 +54,27 @@ function ocfCellClass(r) {
   if (r.np_ocf_basis) return 'text-terminal-gray'
   if (r.ocf_to_np == null) return 'text-terminal-gray'
   return r.ocf_to_np >= 0.8 ? 'text-terminal-green' : 'text-terminal-red'
+}
+
+/* 营收CAGR列（阶段7）：缺失显示 — 不显示 0 */
+function revCell(r) {
+  if (r.revenue_cagr_3y == null) return '—'
+  return (r.revenue_cagr_3y > 0 ? '+' : '') + r.revenue_cagr_3y
+}
+function revCellClass(r) {
+  if (r.revenue_cagr_3y == null) return 'text-terminal-gray'
+  return r.revenue_cagr_3y < 0 ? 'text-terminal-red' : 'text-terminal-green'
+}
+
+/* OCF覆盖股息列（阶段7）：达标/不足/—，银保口径不适用 */
+function ocfDivCell(r) {
+  if (r.ocf_cover_basis === 'na_bank_insurance') return '不适用(银保)'
+  if (r.ocf_cover_div_3y == null) return '—'
+  return r.ocf_cover_div_3y ? '达标' : '不足'
+}
+function ocfDivCellClass(r) {
+  if (r.ocf_cover_div_3y == null) return 'text-terminal-gray'
+  return r.ocf_cover_div_3y ? 'text-terminal-green' : 'text-terminal-red'
 }
 
 function setSort(key) {
@@ -94,7 +117,7 @@ const view = computed(() => {
 <template>
   <div>
     <div class="card table-sticky max-h-[70vh] overflow-auto">
-      <table class="w-full min-w-[860px] border-collapse text-sm">
+      <table class="w-full min-w-[1080px] border-collapse text-sm">
         <thead>
           <tr class="text-terminal-gray">
             <th class="px-2 py-2 text-left font-normal" :title="rankTitle">排名</th>
@@ -157,6 +180,12 @@ const view = computed(() => {
             <td class="hidden md:table-cell px-2 py-2 text-right tabular-nums" :class="ocfCellClass(r)">
               {{ ocfCell(r) }}
             </td>
+            <td class="px-2 py-2 text-right tabular-nums" :class="revCellClass(r)">
+              {{ revCell(r) }}
+            </td>
+            <td class="px-2 py-2 text-right whitespace-nowrap" :class="ocfDivCellClass(r)">
+              {{ ocfDivCell(r) }}
+            </td>
             <td class="hidden md:table-cell px-2 py-2">
               <PositionBar :value="r.price_position" />
             </td>
@@ -166,13 +195,15 @@ const view = computed(() => {
             <td class="px-2 py-2">
               <div class="flex max-w-[180px] flex-wrap gap-1">
                 <TagChip v-for="t in r.tags" :key="t" :tag="t" />
+                <span v-if="r.revenue_decline_flag" class="rounded border border-terminal-red px-1 text-[10px] text-terminal-red" title="revenue_decline_flag">营收下滑</span>
+                <span v-if="r.growth_quality_flag === 'revenue_declining'" class="rounded border border-terminal-gold px-1 text-[10px] text-terminal-gold" title="growth_quality_flag">成长减半</span>
                 <span v-if="r.truncated" class="rounded border border-terminal-line px-1 text-[10px] text-terminal-gray" title="truncated">分数截断</span>
                 <span v-if="r.possible_bank_insurance" class="rounded border border-terminal-line px-1 text-[10px] text-terminal-gray" title="possible_bank_insurance">疑似银保(行业未知)</span>
               </div>
             </td>
           </tr>
           <tr v-if="!view.length">
-            <td colspan="15" class="px-2 py-10 text-center text-terminal-gray">暂无数据</td>
+            <td colspan="17" class="px-2 py-10 text-center text-terminal-gray">暂无数据</td>
           </tr>
         </tbody>
       </table>

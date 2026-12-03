@@ -9,7 +9,7 @@
 
 /* 深色主题（默认）：Apple 纯黑底 + 系统色 */
 :root {
-  --build-id: 3;
+  --build-id: 4;
   --bg: #000000;
   --panel: #1D1D1F;
   --line: #424245;
