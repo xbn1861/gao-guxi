@@ -131,6 +131,117 @@ def latest_complete_fy(per_fy: pd.Series, now: pd.Timestamp) -> Optional[int]:
     return min(int(per_fy.index.max()), limit)
 
 
+def div_growth_stats(div_df, now: pd.Timestamp, years: int = 3) -> dict:
+    """近 N 年每股股利成长：CAGR + 稳定性（std/|mean|）。
+
+    数据不足（< years+1 个财年且首年>0）→ basis="single_year_fallback"，
+    cagr=None（缺失降级单年，不当 0 分）。
+    """
+    out = {"cagr": None, "stability": None, "basis": "single_year_fallback"}
+    if div_df is None or div_df.empty:
+        return out
+    try:
+        norm = _normalize_div(div_df)
+        if norm is None or norm.empty:
+            return out
+        per_fy = norm.groupby("fy")["per_share"].sum()
+        fy0 = latest_complete_fy(per_fy, now)
+        if fy0 is None:
+            return out
+        yrs = [y for y in sorted(per_fy.index) if y and y <= fy0][-(years + 1):]
+        vals = [float(per_fy[y]) for y in yrs if pd.notna(per_fy[y]) and per_fy[y] > 0]
+        if len(vals) < years + 1 or vals[0] <= 0:
+            return out
+        cagr = (vals[-1] / vals[0]) ** (1 / years) - 1
+        s = pd.Series(vals)
+        out.update({"cagr": round(cagr * 100, 2),
+                    "stability": round(float(s.std() / abs(s.mean())), 4)
+                    if s.mean() else None,
+                    "basis": f"div_cagr_{years}y"})
+        return out
+    except Exception:
+        return out
+
+
+def np_growth_stats(fin_df, years: int = 3) -> dict:
+    """近 N 年净利润成长：扣非齐全用扣非（deduct_non_recurring），任一年扣非
+    缺失整段回退净利润（net_profit_fallback，含非经常性损益），不足 years+1
+    个年度值 → single_year_fallback。禁止混口径插补（不允许某年扣非某年净利润拼 CAGR）。
+
+    口径纪律（2026-12-03 裁决）：financial 缓存含扣非净利润列（阶段0曾误判
+    "扣非不可得"，实为可得），但扣非缺失股票整段回退并标记，绝无假口径。
+    """
+    out = {"cagr": None, "volatility": None, "basis": "single_year_fallback",
+           "note": None}
+    if fin_df is None or fin_df.empty:
+        return out
+    try:
+        report_col = _pick_col(fin_df, ["报告期"])
+        np_col = _pick_col(fin_df, ["净利润"])
+        ded_col = _pick_col(fin_df, ["扣非净利润"])
+        if report_col is None or np_col is None:
+            return out
+        df = fin_df.copy()
+        df["年"] = df[report_col].astype(str).str[:4]
+        ann = df[df[report_col].astype(str).str.contains("12-31", na=False)]
+        if ann.empty:
+            return out
+        ann = ann.drop_duplicates(subset="年", keep="first").sort_values("年")
+
+        def _cagr(col):
+            vs = ann[ann[col].notna()]
+            pairs = [(int(y), float(v)) for y, v in zip(vs["年"], vs[col])]
+            if len(pairs) < years + 1:
+                return None, None
+            tail = pairs[-(years + 1):]
+            span = tail[-1][0] - tail[0][0]
+            vals = [v for _, v in tail]
+            if span != years or vals[0] <= 0 or vals[-1] <= 0:
+                return None, None
+            cagr = ((vals[-1] / vals[0]) ** (1 / years) - 1) * 100
+            s = pd.Series(vals)
+            vol = float(s.std() / abs(s.mean())) if s.mean() else None
+            return round(cagr, 2), round(vol, 4) if vol is not None else None
+
+        # 扣非齐全才用扣非；任一年缺失整段回退净利润（禁止混口径）
+        if ded_col is not None:
+            c, vol = _cagr(ded_col)
+            if c is not None:
+                out.update({"cagr": c, "volatility": vol,
+                            "basis": "deduct_non_recurring"})
+                return out
+        c, vol = _cagr(np_col)
+        if c is not None:
+            out.update({"cagr": c, "volatility": vol,
+                        "basis": "net_profit_fallback",
+                        "note": "未用扣非，受非经常性损益影响"})
+        return out
+    except Exception:
+        return out
+
+
+def cash_quality_3y(cash_df, years: int = 3) -> Optional[float]:
+    """近 N 年净现比中位数（逐年 OCF/净利润 比值的中位数，median 参数化口径）。
+
+    数据不足 → None（保留单年值展示，不当 0 分）。
+    """
+    if cash_df is None or cash_df.empty:
+        return None
+    try:
+        df = cash_df.copy()
+        if "REPORT_DATE" in df.columns:
+            df = df.sort_values("REPORT_DATE")
+        df = df.tail(years)
+        ocf = pd.to_numeric(df.get("NETCASH_OPERATE"), errors="coerce")
+        npv = pd.to_numeric(df.get("NETPROFIT"), errors="coerce")
+        ratios = (ocf / npv)[(npv > 0) & ocf.notna()].dropna()
+        if ratios.empty:
+            return None
+        return round(float(ratios.median()), 2)
+    except Exception:
+        return None
+
+
 def dividend_metrics(div_df: Optional[pd.DataFrame], price: float,
                      now: pd.Timestamp, window_years: int = 5) -> dict:
     """东财口径股息率 + 分红同比 + 分红连续性（防价值陷阱）。

@@ -140,6 +140,16 @@ def build_metrics(r: pd.Series, now: pd.Timestamp, params: dict) -> scoring.Metr
     else:
         coverage_ocf = coverage_fcf = None
 
+    # 多年化成长（阶段3）：近3年分红/净利 CAGR，缺失降级单年并标记 basis；
+    # 净现比近3年中位数（单年 ocf_to_np 保留展示）
+    gy = int(params.get("growth_years", 3))
+    dg = cleaner.div_growth_stats(div_df, now, years=gy)
+    ng = cleaner.np_growth_stats(fin_df, years=gy)
+    div_growth_cagr, div_growth_basis = dg["cagr"], dg["basis"]
+    np_growth_cagr, np_growth_basis = ng["cagr"], ng["basis"]
+    np_growth_note = ng["note"]
+    ocf_to_np_3y = cleaner.cash_quality_3y(cash_df, years=gy)
+
     industry = str(r.get("industry", ""))
     return scoring.Metrics(
         symbol=symbol, name=str(r["name"]), industry=industry, close=price,
@@ -166,6 +176,12 @@ def build_metrics(r: pd.Series, now: pd.Timestamp, params: dict) -> scoring.Metr
         yield_basis=yield_basis,
         coverage_ocf=coverage_ocf,
         coverage_fcf=coverage_fcf,
+        div_growth_cagr=div_growth_cagr,
+        div_growth_basis=div_growth_basis,
+        np_growth_cagr=np_growth_cagr,
+        np_growth_basis=np_growth_basis,
+        np_growth_note=np_growth_note,
+        ocf_to_np_3y=ocf_to_np_3y,
         data_date=cache.data_date(["dividend", "financial", "cashflow",
                                    "pb_hist", "kline"], symbol),
     )

@@ -45,6 +45,12 @@ class Metrics:
     yield_basis: Optional[str] = None         # 可持续股息率口径：median_3y / min_3y
     coverage_ocf: Optional[float] = None      # 近3年 OCF/分红中位数 覆盖倍数
     coverage_fcf: Optional[float] = None      # 近3年 FCF/分红中位数 覆盖倍数
+    div_growth_cagr: Optional[float] = None   # 近3年每股股利 CAGR %
+    div_growth_basis: Optional[str] = None    # div_cagr_3y / single_year_fallback
+    np_growth_cagr: Optional[float] = None    # 近3年净利 CAGR %（扣非优先）
+    np_growth_basis: Optional[str] = None     # deduct_non_recurring / net_profit_fallback / single_year_fallback
+    np_growth_note: Optional[str] = None      # 回退净利润时注明"未用扣非，受非经常性损益影响"
+    ocf_to_np_3y: Optional[float] = None      # 近3年净现比中位数
     data_date: Optional[str] = None           # 五类缓存中最旧的刷新日期（数据截至）
 
 

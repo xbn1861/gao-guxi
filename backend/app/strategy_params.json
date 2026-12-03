@@ -1,6 +1,7 @@
 {
  "version": "2.3",
  "truncate_cap": 80,
+ "growth_years": 3,
  "rank_group_map": {
    "银行": ["银行"],
    "保险": ["保险", "多元化金融"]

@@ -89,6 +89,8 @@ frontend/public/data.json ──► git push ──► GitHub Actions 构建前�
 > **预筛收缩监控**：每次运行输出收缩覆盖率日志（候选数/映射命中/昨日入表补充/兜底命中/覆盖率），覆盖率低于 95%（`mapping_coverage_warn`）告警；映射外候选按比例抽样回捞 `scrape_cont_div_web.py --backfill --ratio 0.2`（保守值，结果写日志，不改变入表规则），逐只节流、失败即停。
 >
 > **分组排名框架**：行业可得时按 `rank_group_map`（银行/保险/其他）分组归一化排名，行级 `rank_in_group`/`rank_basis`；行业缺失（unknown）回退全体排名并标 `rank_basis=overall_fallback`。当前 live 行业字段全空（映射被限流），分组**未生效**，框架仅构造样本+单测验证。
+>
+> **成长指标多年化**：分红成长 = 近3年每股股利 CAGR（`growth_years=3`），净利成长 = 近3年 CAGR+波动率；净现比/FCF覆盖改近3年中位数口径（单年值保留展示）。**扣非口径**：阶段0曾误判"扣非不可得"，经缓存勘察确认 financial 缓存含扣非列——近3年扣非齐全即用扣非（`np_growth_basis=deduct_non_recurring`）；任一年扣非缺失整段回退净利润（`net_profit_fallback`，注明**未用扣非，受非经常性损益影响**，禁止混口径插补）；不足3年降级单年（`single_year_fallback`）。三种 basis 互斥，行级可见。
 2. 逐只候选增量更新：财务/分红/现金流/PB历史命中缓存零请求，日K 只补缺失日；10Y 国债收益率全程 1 次。
 3. 价值白马硬门槛过滤 → 五要素打分 → 三池分类，生成 `data.json` 自动提交推送。
 4. GitHub Actions 检测到 push，自动构建前端并部署 Pages。
