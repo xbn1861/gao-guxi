@@ -52,3 +52,20 @@ def test_grouped_na_rule_denominator_72():
     coverage_stability_points = int(PARAMS.get("coverage_stability", {}).get("points", 6))
     denominator_when_na = base - coverage_stability_points
     assert denominator_when_na == 72
+
+
+def test_div_total_by_record_date():
+    # 阶段6拍板：分红按股权登记日截取——"入表前报告期、入表后登记日"的分红
+    # 必须计入（旧报告期口径会漏）；登记日缺失回退报告期；不重复计算
+    from review_history import _div_total
+    rows = [
+        {"报告期": "2025-12-31", "股权登记日": "2026-07-10",
+         "现金分红-现金分红比例": 0.5},   # 入表后登记日 → 计入
+        {"报告期": "2024-12-31", "股权登记日": "2025-07-10",
+         "现金分红-现金分红比例": 0.4},   # 入表前登记日 → 排除
+        {"报告期": "2026-06-30", "股权登记日": None,
+         "现金分红-现金分红比例": 0.3},   # 登记日缺失 → 回退报告期（2026-06-30 < 入表日）排除
+    ]
+    assert _div_total(rows, "2026-01-01") == 0.8   # 0.5(登记日2026-07) + 0.3(回退报告期2026-06)
+    assert _div_total(rows, "2026-07-01") == 0.5
+    assert _div_total(rows, "2027-01-01") == 0.0

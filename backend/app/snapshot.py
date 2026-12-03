@@ -14,7 +14,7 @@ import pandas as pd
 
 from . import cache, classifier, cleaner, fetcher, scoring
 from .models import DailySnapshot, SessionLocal
-from .params import load_params
+from .params import bonus_max, load_params
 
 log = logging.getLogger(__name__)
 
@@ -394,10 +394,16 @@ def build_snapshot(trade_day: date = None, save: bool = True) -> pd.DataFrame:
         pool, pool_reason = classifier.classify(m, gates, params)
         advice = classifier.position_advice(pool, m.price_position, params)
         spread = round(m.dividend_yield - teny, 2) if m.dividend_yield is not None else None
+        # 阶段6拍板：bonus_max 分组化——银保组按实际可达 bonus_max（78），组内归一化分母
+        if params.get("bonus_max_grouped"):
+            bonus_max_group = bonus_max(params, m=m)
+        else:
+            bonus_max_group = bonus_max(params)
         rows.append({
             "trade_date": trade_day or date.today(), "symbol": m.symbol, "name": m.name,
             "industry": m.industry, "close": m.close, "pb": m.pb, "pe": m.pe,
             "turnover": m.turnover, "dividend_yield": m.dividend_yield, "spread": spread,
+            "bonus_max_group": bonus_max_group,
             "sustainable_yield": m.sustainable_yield,
             "yield_basis": m.yield_basis or (
                 "single_year_fallback" if m.dividend_yield is not None else None),

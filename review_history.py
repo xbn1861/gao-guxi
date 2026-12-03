@@ -128,8 +128,27 @@ def last_close(symbol: str):
         return None
 
 
+def _div_total(rows, entry_date: str) -> float:
+    """纯函数：入表以来每股现金分红合计。
+
+    截取规则（阶段6拍板）：优先按**股权登记日** >= 入表日（近似除息时点，
+    登记日持有即享受分红）；登记日缺失回退**报告期**。不重复计算
+    （每笔分红唯一一条）。相对旧口径（报告期）不再漏"入表前报告期、
+    入表后除权"的分红。
+    """
+    total = 0.0
+    for row in rows:
+        day = str(row.get("股权登记日") or "").strip()[:10] or str(row.get("报告期", ""))[:10]
+        if day and day >= entry_date:
+            try:
+                total += float(row.get("现金分红-现金分红比例") or 0)
+            except (TypeError, ValueError):
+                pass
+    return total
+
+
 def div_sum(symbol: str, entry_date: str):
-    """入表以来每股现金分红合计（近似：以报告期近似除息时点）。
+    """入表以来每股现金分红合计（阶段6拍板：按股权登记日截取，回退报告期）。
 
     返回 (合计, 缓存是否存在)。分红缓存仅覆盖攒股池 80 只；出池但不在
     80 只内的股票 → 缓存缺失，调用方计缺失比例。
@@ -138,15 +157,7 @@ def div_sum(symbol: str, entry_date: str):
         d = json.load(open(f"backend/cache/dividend/{symbol}.json"))
     except Exception:
         return None, False
-    total = 0.0
-    for row in d.get("rows", []):
-        rp = str(row.get("报告期", ""))[:10]
-        if rp >= entry_date:
-            try:
-                total += float(row.get("现金分红-现金分红比例") or 0)
-            except (TypeError, ValueError):
-                pass
-    return total, True
+    return _div_total(d.get("rows", []), entry_date), True
 
 
 def total_return(symbol: str, entry_date: str, p: dict):

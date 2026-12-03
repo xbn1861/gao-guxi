@@ -109,6 +109,7 @@ def row_to_dict(r: dict) -> dict:
         "np_growth_basis": _clean(r.get("np_growth_basis")),
         "np_growth_note": _clean(r.get("np_growth_note")),
         "ocf_to_np_3y": _clean(r.get("ocf_to_np_3y")),
+        "bonus_max_group": _clean(r.get("bonus_max_group")),
         "np_ocf_basis": _clean(r.get("np_ocf_basis")),
         "fcf_cover_basis": _clean(r.get("fcf_cover_basis")),
         "coverage_basis": _clean(r.get("coverage_basis")),
