@@ -1,0 +1,44 @@
+# -*- coding: utf-8 -*-
+"""阶段6 bonus_max 分组化方案验证：103/78 实测断言（方案文档配套）。
+
+跑法（backend 目录）：./.venv/bin/python -m pytest tests/ -q
+"""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from app.params import bonus_max, load_params  # noqa: E402
+from app.scoring import Metrics, total_score  # noqa: E402
+
+PARAMS = load_params(refresh=True)
+
+
+def _gonghang():
+    return Metrics(symbol="601398", name="工商银行", industry="银行", is_bank=True,
+                   close=5.0, pb=0.6, dividend_yield=6.5, cont_div_years=12,
+                   sustainable_yield=5.0, yield_basis="median_3y",
+                   coverage_ocf=1.2, coverage_fcf=0.8, roe_3y=11.5, div_yoy=8,
+                   payout_ratio=30, pb_percentile=0.08, price_position=35, np_yoy=2)
+
+
+def test_global_bonus_max_103():
+    # 全局加分上限 103（阶段6口径统一：无基础分，total=加分合计−扣分）
+    assert bonus_max(PARAMS) == 103
+
+
+def test_bank_grouped_bonus_max_78():
+    # 银保组剔除 FCF覆盖12+净现比13 → 78（bonus_max(params, m) 已支持）
+    assert bonus_max(PARAMS, m=_gonghang()) == 78
+
+
+def test_bank_total_57_after_repeal():
+    # 撤豁免后工行样本总分 57（覆盖稳定性同口径计分，含 6 分）
+    assert total_score(_gonghang(), PARAMS)["total"] == 57
+
+
+def test_grouped_normalization():
+    # 组内归一化分 = 总分 / 组内 bonus_max = 57/78 ≈ 73.1%
+    score = total_score(_gonghang(), PARAMS)["total"]
+    grouped_bonus_max = bonus_max(PARAMS, m=_gonghang())
+    assert abs(score / grouped_bonus_max - 57 / 78) < 1e-9

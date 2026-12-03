@@ -67,11 +67,14 @@ def classify_exit_reason(latest_pool, in_latest_universe: bool) -> str:
     return "screen_or_gate_fail"
 
 
-def track_exits(snaps):
-    """出池追溯：返回 {symbol: {entry_date, exit_date, exit_reason, exit_reason_basis}}。
+def track_exits(snaps, gate_ver_date: str = "2026-12-03"):
+    """出池追溯：返回 {symbol: {entry_date, exit_date, exit_reason, exit_reason_basis, gate_ver}}。
 
     exit_date = 首次入池后，最后一个出现在攒股池的快照日之后的下一份快照
     日（快照稀疏，日粒度近似）；仍在池 → exit_date=None。
+    gate_ver：快照口径版本（近似，按入表日期分界）——
+    pre_stage1=阶段1门禁（PE上限/覆盖约束/流动性过滤）上线前；
+    stage1_plus=上线后。**跨版本出池原因不可直接比较**。
     """
     first_entry, last_seen = {}, {}
     for day, rows in snaps:
@@ -96,6 +99,7 @@ def track_exits(snaps):
             "exit_date": exit_date,
             "exit_reason": reason,
             "exit_reason_basis": "in_pool" if reason == "still_in_pool" else "approx_recalc",
+            "gate_ver": "stage1_plus" if entry >= gate_ver_date else "pre_stage1",
         }
     return exits
 
@@ -200,15 +204,15 @@ def max_drawdown(exits, p: dict):
 
 
 def write_sample_table(exits, today_rows, path: str = SAMPLE_TABLE):
-    """回测样本表：入池/出池日期 + 近似出池原因（exit_reason_basis 显式标记）。"""
+    """回测样本表：入池/出池日期 + 近似出池原因（exit_reason_basis 显式标记）+ 口径版本。"""
     with open(path, "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         w.writerow(["symbol", "name", "entry_date", "exit_date",
-                    "exit_reason", "exit_reason_basis"])
+                    "exit_reason", "exit_reason_basis", "gate_ver"])
         for sym, e in sorted(exits.items(), key=lambda x: (x[1]["entry_date"], x[0])):
             name = (today_rows.get(sym) or {}).get("name", "--")
             w.writerow([sym, name, e["entry_date"], e["exit_date"] or "",
-                        e["exit_reason"], e["exit_reason_basis"]])
+                        e["exit_reason"], e["exit_reason_basis"], e["gate_ver"]])
 
 
 def main() -> int:
@@ -217,12 +221,13 @@ def main() -> int:
         print("data.json 提交历史为空")
         return 1
     today_rows = snaps[-1][1]
-    exits = track_exits(snaps)
+    rv = _params().get("review", {})
+    exits = track_exits(snaps, gate_ver_date=rv.get("gate_ver_date", "2026-12-03"))
     if not exits:
         print("历史快照中尚无攒股池记录")
         return 0
     write_sample_table(exits, today_rows)
-    params = _params()
+    params = rv
     n_exit = sum(1 for e in exits.values() if e["exit_date"])
     print(f"快照 {len(snaps)} 份（{snaps[0][0]} → {snaps[-1][0]}），"
           f"历史入攒股池 {len(exits)} 只，其中已出池 {n_exit} 只"
