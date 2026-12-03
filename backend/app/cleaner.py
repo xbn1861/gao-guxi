@@ -172,6 +172,15 @@ def _count_gaps(per_fy: pd.Series, fy0: int, window_years: int) -> int:
     return gaps
 
 
+def _pct_num(s: pd.Series) -> pd.Series:
+    """百分号/布尔脏值清洗：'6.16%'→6.16，False/空→NaN，普通数字原样。"""
+    return pd.to_numeric(
+        s.astype(str).str.rstrip("%").str.strip()
+         .replace({"": None, "False": None, "True": None, "nan": None, "None": None, "--": None}),
+        errors="coerce",
+    )
+
+
 def roe_3y_avg(fin_df: Optional[pd.DataFrame], now: pd.Timestamp) -> Optional[float]:
     """ROE 近3个完整财年平均（%），列名按别名探测。"""
     if fin_df is None or fin_df.empty:
@@ -183,7 +192,7 @@ def roe_3y_avg(fin_df: Optional[pd.DataFrame], now: pd.Timestamp) -> Optional[fl
             return None
         df = fin_df.copy()
         df["fy"] = df[report_col].map(_fy_of)
-        df[roe_col] = pd.to_numeric(df[roe_col], errors="coerce")
+        df[roe_col] = _pct_num(df[roe_col])
         per_fy = df.groupby("fy")[roe_col].last()
         limit = now.year - 1
         years = [y for y in per_fy.index if y and y <= limit][-3:]
@@ -207,7 +216,7 @@ def eps_for_fy(fin_df: Optional[pd.DataFrame], fy: Optional[int]) -> Optional[fl
             return None
         df = fin_df.copy()
         df["fy"] = df[report_col].map(_fy_of)
-        df[eps_col] = pd.to_numeric(df[eps_col], errors="coerce")
+        df[eps_col] = _pct_num(df[eps_col])
         per_fy = df.groupby("fy")[eps_col].last()
         for y in sorted([y for y in per_fy.index if y and y <= fy], reverse=True):
             v = per_fy.get(y)
@@ -228,9 +237,14 @@ def financial_ratios(fin_df: Optional[pd.DataFrame]) -> dict:
         debt_col = _pick_col(fin_df, FIN_COLS["debt"])
         yoy_col = _pick_col(fin_df, FIN_COLS["np_yoy"])
         if debt_col is not None:
-            out["debt_ratio"] = pd.to_numeric(row[debt_col], errors="coerce")
+            # 资产负债率部分报告期缺失（如新浪利润表不带），从最近行向前找首个非空值
+            ser = _pct_num(fin_df[debt_col]).dropna()
+            if len(ser):
+                out["debt_ratio"] = float(ser.iloc[-1])
         if yoy_col is not None:
-            out["np_yoy"] = pd.to_numeric(row[yoy_col], errors="coerce")
+            out["np_yoy"] = _pct_num(pd.Series(fin_df[yoy_col])).iloc[-1]
+            if pd.isna(out["np_yoy"]):
+                out["np_yoy"] = None
         return out
     except Exception:
         return out
