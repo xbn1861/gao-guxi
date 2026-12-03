@@ -72,6 +72,20 @@ def _json_field(v, default):
     return v
 
 
+def apply_truncate(raw: list, cap: int) -> tuple:
+    """「80只」截断规则：硬门槛达标数 > cap 时按综合分（须已排序）取前 cap 并标记。
+
+    不足 cap 不凑数；final_list 由全部门槛自然决定，cap 不反向凑满。
+    返回 (final_rows, hard_gate_pass_count, truncated)。
+    """
+    hard = len(raw)
+    if hard > cap:
+        for r in raw[cap:]:
+            r["truncated"] = True
+        return raw[:cap], hard, True
+    return raw, hard, False
+
+
 def row_to_dict(r: dict) -> dict:
     """DataFrame 一行 → data.json 的干净明细（原生类型，无 JSON 字符串）。"""
     return {
@@ -110,6 +124,7 @@ def row_to_dict(r: dict) -> dict:
         "score_total": _clean(r.get("score_total")),
         "score_detail": _json_field(r.get("score_detail"), None),
         "pool": _clean(r.get("pool")),
+        "truncated": bool(_clean(r.get("truncated"), False)),
         "position_advice": _clean(r.get("position_advice")),
         "alert": _json_field(r.get("alert"), []),
     }
@@ -155,6 +170,15 @@ def main() -> None:
             source_mixed = bool(prev_pe_source and pe_source
                                 and prev_pe_source != pe_source)
 
+        # 「80只」三口径：hard_gate_pass=***；
+        # truncate_cap=分数截断上限；final_list=最终入表数（截断后自然浮动不凑数）
+        cap = int(params.get("truncate_cap", 80))
+        raw, hard_gate_pass_count, truncated = apply_truncate(raw, cap)
+        final_list_count = len(raw)
+        if truncated:
+            logging.warning("硬门槛达标 %d 只超过截断上限 %d，按综合分取前 %d",
+                            hard_gate_pass_count, cap, cap)
+
         data = {
             "status": "ok",
             "date": str(date.today()),
@@ -165,6 +189,8 @@ def main() -> None:
             "pe_source": pe_source,
             "source_mixed": source_mixed,
             "bonus_max": bonus_max(params),
+            "hard_gate_pass_count": hard_gate_pass_count,
+            "final_list_count": final_list_count,
             "rows": [row_to_dict(r) for r in raw],
         }
         logging.info("共 %d 行候选", len(data["rows"]))
