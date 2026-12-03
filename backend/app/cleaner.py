@@ -89,6 +89,39 @@ def _normalize_div(df: pd.DataFrame) -> Optional[pd.DataFrame]:
     return out.dropna(subset=["fy"])
 
 
+def div_per_share_stats(div_df: Optional[pd.DataFrame], now: pd.Timestamp,
+                        years: int = 3) -> dict:
+    """近 N 个完整财年每股分红的 中位数/最低值/最新值（元/股）。
+
+    供「可持续股息率」计算：主口径 median（近3年现金分红中位数），
+    保守口径 min（近3年最低）。注意：不区分特别分红（数据不可得），
+    特别分红年份会抬高 median——口径局限见 docs。
+    """
+    out = {"median": None, "min": None, "latest": None, "years_used": 0}
+    if div_df is None or div_df.empty:
+        return out
+    try:
+        norm = _normalize_div(div_df)
+        if norm is None or norm.empty:
+            return out
+        per_fy = norm.groupby("fy")["per_share"].sum()
+        fy0 = latest_complete_fy(per_fy, now)
+        if fy0 is None:
+            return out
+        yrs = [y for y in sorted(per_fy.index) if y and y <= fy0][-years:]
+        vals = [float(per_fy[y]) for y in yrs
+                if pd.notna(per_fy[y]) and per_fy[y] > 0]
+        if not vals:
+            return out
+        out.update({"median": round(float(pd.Series(vals).median()), 4),
+                    "min": round(float(min(vals)), 4),
+                    "latest": round(float(vals[-1]), 4),
+                    "years_used": len(vals)})
+        return out
+    except Exception:
+        return out
+
+
 def latest_complete_fy(per_fy: pd.Series, now: pd.Timestamp) -> Optional[int]:
     """最近完整财年：当前日期在 N 年 4 月 30 日（年报披露截止）之前时为 N-1。"""
     if per_fy.empty:

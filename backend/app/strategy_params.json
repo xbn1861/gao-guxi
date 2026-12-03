@@ -1,6 +1,6 @@
 {
  "version": "2.3",
- "description": "攒股收息策略参数：所有门槛/权重/阈值集中于此，修改后无需改代码，重跑即生效；cache 段为数据缓存 TTL（天）",
+ "description": "攒股收息策略参数：所有门槛/权重/阈值集中于此，修改后无需改代码，重跑即生效；cache 段为数据缓存 TTL（天）。参数注释：value_gate.sustainable_yield_min=可持续股息率门槛(近3年分红中位数或最低/当前总市值)；sustainable_years=统计窗口；sustainable_mode=median主口径/min保守口径；vetoes.suspicious_special_dividend=疑似特别分红标记(单年分红率或分红同比超阈值打标，仅展示不设硬门槛)",
  "gates": [
   {
    "key": "pb",
@@ -350,6 +350,11 @@
   }
  ],
  "vetoes": {
+  "suspicious_special_dividend": {
+   "payout_max": 100,
+   "div_yoy_max": 100,
+   "tag": "疑似特别分红"
+  },
   "industry_blacklist": [
    "房地产开发",
    "房地产服务",
@@ -388,7 +393,10 @@
   "cont_div_min": 10,
   "yield_min": 4.0,
   "payout_min": 30,
-  "payout_max": 70
+  "payout_max": 70,
+  "sustainable_yield_min": 4.0,
+  "sustainable_years": 3,
+  "sustainable_mode": "median"
  },
  "fetcher": {
   "symbol_interval": 0.3,

@@ -41,6 +41,8 @@ class Metrics:
     is_csoe: bool = False                     # 央企国企
     cont_div_years: Optional[int] = None      # 连续分红年数（价值白马门槛）
     cont_div_first_fy: Optional[int] = None   # 分红缓存最早财年（评估窗口判断）
+    sustainable_yield: Optional[float] = None # 可持续股息率 %（近3年分红中位数或最低/当前总市值）
+    yield_basis: Optional[str] = None         # 可持续股息率口径：median_3y / min_3y
     data_date: Optional[str] = None           # 五类缓存中最旧的刷新日期（数据截至）
 
 

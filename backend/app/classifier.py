@@ -59,6 +59,12 @@ def build_tags(m: Metrics, params: dict) -> Tuple[list, list]:
     dg = params.get("vetoes", {}).get("div_gap", {})
     if m.div_gap_count and m.div_gap_count >= 1:
         tags.append(f"断档{m.div_gap_count}年")
+
+    # 疑似特别分红：单年分红率>100% 或 分红同比>100%（数据展示用，不作为硬门槛）
+    ssd = params.get("vetoes", {}).get("suspicious_special_dividend", {})
+    if ssd and ((m.payout_ratio is not None and m.payout_ratio > ssd.get("payout_max", 100))
+                or (m.div_yoy is not None and m.div_yoy > ssd.get("div_yoy_max", 100))):
+        tags.append(ssd.get("tag", "疑似特别分红"))
     return tags, alerts
 
 

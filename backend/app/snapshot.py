@@ -75,6 +75,27 @@ def build_metrics(r: pd.Series, now: pd.Timestamp, params: dict) -> scoring.Metr
     except Exception:
         pos = None
 
+    # 可持续股息率：近3年现金分红中位数(或最低)/当前总市值。
+    # 追加约束3：总市值用快照已拉取的 total_mv，不新增拉取；股本恒定时
+    # 等价于 每股分红中位数/现价（口径局限：股本变动时为近似）。
+    vg_cfg = params.get("value_gate", {})
+    sus_mode = vg_cfg.get("sustainable_mode", "median")
+    sus = cleaner.div_per_share_stats(
+        div_df, now, years=int(vg_cfg.get("sustainable_years", 3)))
+    per_share_val = sus.get(sus_mode)
+    if per_share_val is None and sus_mode != "min":
+        # 中位数不可得 → 保守口径（近3年最低）并标记
+        per_share_val = sus.get("min")
+        sus_mode = "min"
+    sustainable_yield = None
+    yield_basis = None
+    if per_share_val is not None:
+        total_mv = float(r.get("total_mv")) if pd.notna(r.get("total_mv")) else None
+        if total_mv and price:
+            shares = total_mv / price
+            sustainable_yield = round(per_share_val * shares / total_mv * 100, 2)
+            yield_basis = f"{sus_mode}_3y"
+
     industry = str(r.get("industry", ""))
     return scoring.Metrics(
         symbol=symbol, name=str(r["name"]), industry=industry, close=price,
@@ -97,16 +118,19 @@ def build_metrics(r: pd.Series, now: pd.Timestamp, params: dict) -> scoring.Metr
                  or "货币金融服务" in industry),
         cont_div_years=div.get("cont_years"),
         cont_div_first_fy=div.get("first_fy"),
+        sustainable_yield=sustainable_yield,
+        yield_basis=yield_basis,
         data_date=cache.data_date(["dividend", "financial", "cashflow",
                                    "pb_hist", "kline"], symbol),
     )
 
 
 def _value_gate_pass(m, vg: dict, web_cont: dict | None = None) -> bool:
-    """价值白马硬门槛（量化画像）：连续分红≥N年 / 股息率≥X / 分红率 30~70。
+    """价值白马硬门槛（量化画像）：连续分红≥N年 / 可持续股息率≥X / 分红率 30~70。
 
-    连续分红年数取本地计算与网页映射（盈慢网）的较大值：本地分红缓存
-    窗口不足 N 年时由网页映射补齐（盈慢网）。
+    连续分红年数取本地计算与网页映射（盈慢网）双源可用时的较小值。
+    股息率门槛用可持续股息率（近3年分红中位数或最低/当前总市值，口径见
+    yield_basis）；可持续口径不可得时回退原单年口径。
     分红率数据不足以评估时放行，交打分层。
     """
     cont_min = int(vg.get("cont_div_min", 10))
@@ -117,7 +141,13 @@ def _value_gate_pass(m, vg: dict, web_cont: dict | None = None) -> bool:
             cont = max(cont or 0, int(web))
     if cont is None or cont < cont_min:
         return False
-    if m.dividend_yield is None or m.dividend_yield < float(vg.get("yield_min", 4.0)):
+    # 可持续股息率优先；不可得回退原单年口径
+    y = m.sustainable_yield
+    y_min = float(vg.get("sustainable_yield_min", vg.get("yield_min", 4.0)))
+    if y is None:
+        y = m.dividend_yield
+        y_min = float(vg.get("yield_min", 4.0))
+    if y is None or y < y_min:
         return False
     lo, hi = float(vg.get("payout_min", 30)), float(vg.get("payout_max", 70))
     if m.payout_ratio is not None and not (lo <= m.payout_ratio <= hi):
@@ -252,6 +282,9 @@ def build_snapshot(trade_day: date = None, save: bool = True) -> pd.DataFrame:
             "trade_date": trade_day or date.today(), "symbol": m.symbol, "name": m.name,
             "industry": m.industry, "close": m.close, "pb": m.pb, "pe": m.pe,
             "turnover": m.turnover, "dividend_yield": m.dividend_yield, "spread": spread,
+            "sustainable_yield": m.sustainable_yield,
+            "yield_basis": m.yield_basis or (
+                "single_year_fallback" if m.dividend_yield is not None else None),
             "ocf_to_np": m.ocf_to_np,
             "price_position": m.price_position, "roe_3y": m.roe_3y,
             "data_date": m.data_date,
@@ -261,6 +294,7 @@ def build_snapshot(trade_day: date = None, save: bool = True) -> pd.DataFrame:
             "no_recent_dividend": m.no_recent_dividend,
             "cont_div_years": m.cont_div_years,
             "fake_high_yield": any("异常高息" in t for t in tags),
+            "div_anomaly": any("疑似特别分红" in t for t in tags),
             "cashflow_bad": "现金流恶化" in tags,
             "tags": json.dumps(tags, ensure_ascii=False),
             "gates": json.dumps(gates, ensure_ascii=False),
