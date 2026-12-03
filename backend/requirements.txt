@@ -1,5 +1,4 @@
 akshare>=1.14
-baostock>=0.8
 pandas>=2.0
 sqlalchemy>=2.0
 pydantic>=2.6
