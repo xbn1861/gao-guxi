@@ -59,6 +59,8 @@ class Metrics:
     revenue_cagr_3y: Optional[float] = None   # 近3年营收CAGR %（营收稳定性门槛）
     revenue_decline_flag: Optional[bool] = None  # 近4报告期≥3期营收同比下滑
     revenue_basis: Optional[str] = None       # revenue_unknown=营收数据缺失放行
+    ocf_cover_div_3y: Optional[bool] = None   # 近3年OCF中位数≥分红总额中位数
+    ocf_cover_basis: Optional[str] = None     # na=数据缺失放行 / na_bank_insurance=银保口径不适用
     data_date: Optional[str] = None           # 五类缓存中最旧的刷新日期（数据截至）
 
 

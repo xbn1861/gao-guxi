@@ -474,6 +474,55 @@ def coverage_metrics_3y(cash_df: Optional[pd.DataFrame]) -> tuple:
         return None, None, None
 
 
+def ocf_div_cover_3y(cash_df, div_df, years: int = 3) -> dict:
+    """近N年 经营现金流净额中位数 与 现金分红总额中位数（盈利质量校验）。
+
+    - OCF：年报（REPORT_DATE 含 12-31）NETCASH_OPERATE 非空的最近 years 年，
+      不足 years 年 → None（中位数防单年波动）；
+    - 分红总额：每股股利 × 总股本（分红缓存聚合），只统计已实施记录，
+      按财年聚合后取最近 years 年中位数，不足 → None。
+    任一缺失上层标 ocf_cover_basis=na 放行（缺失≠0、不误杀）。
+    """
+    out: dict = {"ocf_med": None, "div_med": None}
+    if div_df is not None and not div_df.empty:
+        try:
+            df = div_df.copy()
+            dps_col = _pick_col(df, ["每股股利"])
+            sh_col = _pick_col(df, ["总股本"])
+            report_col = _pick_col(df, DIV_COLS["report"])
+            if dps_col and sh_col and report_col:
+                df["_dps"] = pd.to_numeric(df[dps_col], errors="coerce")
+                df["_sh"] = pd.to_numeric(df[sh_col], errors="coerce")
+                ok = df["_dps"].notna() & (df["_dps"] > 0) & df["_sh"].notna()
+                if "进度" in df.columns:
+                    ok &= df["进度"].astype(str).str.contains("实施")
+                df = df[ok]
+                df["_fy"] = df[report_col].astype(str).str[:4]
+                per_fy = (df["_dps"] * df["_sh"]).groupby(df["_fy"]).sum()
+                totals = [float(v) for v in per_fy.values if v > 0][-years:]
+                if len(totals) >= years:
+                    out["div_med"] = round(float(pd.Series(totals).median()), 2)
+        except Exception:
+            pass
+    if cash_df is not None and not cash_df.empty:
+        try:
+            cdf = cash_df.copy()
+            if "REPORT_DATE" in cdf.columns:
+                cdf = cdf.sort_values("REPORT_DATE")
+            rd = cdf.get("REPORT_DATE")
+            if rd is not None:
+                annual = cdf[rd.astype(str).str.contains("12-31", na=False)]
+            else:
+                annual = cdf
+            ocf = pd.to_numeric(annual.get("NETCASH_OPERATE"), errors="coerce").dropna()
+            ocfs = [float(v) for v in ocf][-years:]
+            if len(ocfs) >= years:
+                out["ocf_med"] = round(float(pd.Series(ocfs).median()), 2)
+        except Exception:
+            pass
+    return out
+
+
 def cashflow_metrics(cash_df: Optional[pd.DataFrame]) -> Tuple[Optional[float], Optional[float], Optional[float]]:
     """净现比、FCF 覆盖倍数与分红率（最新可得报告期口径）。
 

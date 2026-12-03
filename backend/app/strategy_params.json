@@ -405,7 +405,9 @@
       "revenue_cagr_years": 3,
       "revenue_decline_periods": 4,
       "revenue_decline_threshold": 3
-    }
+    },
+    "require_ocf_cover_div": true,
+    "ocf_cover_div_years": 3
   },
   "fetcher": {
     "symbol_interval": 0.3,

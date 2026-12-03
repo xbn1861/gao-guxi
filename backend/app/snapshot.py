@@ -145,6 +145,24 @@ def build_metrics(r: pd.Series, now: pd.Timestamp, params: dict) -> scoring.Metr
     revenue_basis = ("revenue_unknown"
                      if rs["cagr"] is None and rs["decline_count"] is None else None)
 
+    # 盈利质量校验（strategy-step7）：近3年OCF中位数 ≥ 近3年现金分红总额中位数；
+    # 数据缺失标 ocf_cover_basis=na 放行；银保经营现金流结构性失真（存款计入
+    # 流出），口径不适用 → na_bank_insurance 豁免（与覆盖约束银保豁免同口径）
+    ocf_div = cleaner.ocf_div_cover_3y(
+        cash_df, div_df, years=int(vg_cfg.get("ocf_cover_div_years", 3)))
+    is_bank_fi = ("银行" in str(r.get("industry", ""))
+                  or "保险" in str(r.get("industry", ""))
+                  or "货币金融服务" in str(r.get("industry", "")))
+    if is_bank_fi:
+        ocf_cover_div_3y = None
+        ocf_cover_basis = "na_bank_insurance"
+    elif ocf_div["ocf_med"] is None or ocf_div["div_med"] is None:
+        ocf_cover_div_3y = None
+        ocf_cover_basis = "na"
+    else:
+        ocf_cover_div_3y = ocf_div["ocf_med"] >= ocf_div["div_med"]
+        ocf_cover_basis = None
+
     # 覆盖约束数据：近3年 OCF/FCF/分红支出 中位数 → 覆盖倍数
     coverage_ocf, coverage_fcf, _div_med = cleaner.coverage_metrics_3y(cash_df)
     if _div_med:
@@ -215,6 +233,8 @@ def build_metrics(r: pd.Series, now: pd.Timestamp, params: dict) -> scoring.Metr
         revenue_cagr_3y=rs["cagr"],
         revenue_decline_flag=revenue_decline_flag,
         revenue_basis=revenue_basis,
+        ocf_cover_div_3y=ocf_cover_div_3y,
+        ocf_cover_basis=ocf_cover_basis,
         data_date=cache.data_date(["dividend", "financial", "cashflow",
                                    "pb_hist", "kline"], symbol),
     )
@@ -257,6 +277,11 @@ def _value_gate_pass(m, vg: dict, web_cont: dict | None = None) -> bool:
                 return False
             if getattr(m, "revenue_decline_flag", None):
                 return False
+    if vg.get("require_ocf_cover_div", False) and not m.is_bank:
+        # 盈利质量校验（strategy-step7）：近3年OCF中位数≥分红总额中位数；
+        # ocf_cover_basis=na（数据缺失）放行，不当0、不误杀
+        if getattr(m, "ocf_cover_div_3y", None) is False:
+            return False
     cont_min = int(vg.get("cont_div_min", 10))
     cont = m.cont_div_years
     if cont is None or cont < cont_min:
@@ -455,6 +480,8 @@ def build_snapshot(trade_day: date = None, save: bool = True) -> pd.DataFrame:
             "revenue_cagr_3y": m.revenue_cagr_3y,
             "revenue_decline_flag": m.revenue_decline_flag,
             "revenue_basis": m.revenue_basis,
+            "ocf_cover_div_3y": m.ocf_cover_div_3y,
+            "ocf_cover_basis": m.ocf_cover_basis,
             "ocf_to_np": m.ocf_to_np,
             "price_position": m.price_position, "roe_3y": m.roe_3y,
             "data_date": m.data_date,
