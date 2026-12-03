@@ -143,7 +143,7 @@ backend/.venv/bin/python scrape_cont_div_web.py
 # 4) 入表复盘（回测闭环，每月一次）
 backend/.venv/bin/python review_history.py
 
-# 5) 回归测试（44 例：脏值清洗/行序/陈旧门禁/打分豁免）
+# 5) 回归测试（40 例：脏值清洗/行序/陈旧门禁/打分豁免/限流规避）
 backend/.venv/bin/python -m pytest tests/ -q
 
 # 6) 启动前端
