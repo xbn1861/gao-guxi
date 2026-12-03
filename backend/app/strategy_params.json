@@ -1,5 +1,5 @@
 {
-  "version": "2.3",
+  "version": "2.4",
   "truncate_cap": 80,
   "growth_years": 3,
   "stale_rule_mode": "replace",
@@ -399,7 +399,13 @@
     "sustainable_mode": "median",
     "cont_merge": "min",
     "single_source_deduct": 0,
-    "mapping_coverage_warn": 0.95
+    "mapping_coverage_warn": 0.95,
+    "revenue_stability": {
+      "enabled": true,
+      "revenue_cagr_years": 3,
+      "revenue_decline_periods": 4,
+      "revenue_decline_threshold": 3
+    }
   },
   "fetcher": {
     "symbol_interval": 0.3,

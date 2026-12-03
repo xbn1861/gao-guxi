@@ -132,6 +132,19 @@ def build_metrics(r: pd.Series, now: pd.Timestamp, params: dict) -> scoring.Metr
             sustainable_yield = round(per_share_val * shares / total_mv * 100, 2)
             yield_basis = f"{sus_mode}_3y"
 
+    # 营收稳定性（strategy-step7）：近3年营收CAGR + 近4报告期同比下滑期数；
+    # 数据缺失标 revenue_unknown 放行（缺失≠0、不误杀）
+    rs_cfg = vg_cfg.get("revenue_stability", {})
+    rs = cleaner.revenue_stability_stats(
+        fin_df, cagr_years=int(rs_cfg.get("revenue_cagr_years", 3)),
+        decline_periods=int(rs_cfg.get("revenue_decline_periods", 4)))
+    revenue_decline_flag = None
+    if rs["decline_count"] is not None:
+        revenue_decline_flag = (rs["decline_count"]
+                                >= int(rs_cfg.get("revenue_decline_threshold", 3)))
+    revenue_basis = ("revenue_unknown"
+                     if rs["cagr"] is None and rs["decline_count"] is None else None)
+
     # 覆盖约束数据：近3年 OCF/FCF/分红支出 中位数 → 覆盖倍数
     coverage_ocf, coverage_fcf, _div_med = cleaner.coverage_metrics_3y(cash_df)
     if _div_med:
@@ -199,6 +212,9 @@ def build_metrics(r: pd.Series, now: pd.Timestamp, params: dict) -> scoring.Metr
         np_growth_note=np_growth_note,
         ocf_to_np_3y=ocf_to_np_3y,
         pb_bonus_blocked_reason=pb_bonus_blocked_reason,
+        revenue_cagr_3y=rs["cagr"],
+        revenue_decline_flag=revenue_decline_flag,
+        revenue_basis=revenue_basis,
         data_date=cache.data_date(["dividend", "financial", "cashflow",
                                    "pb_hist", "kline"], symbol),
     )
@@ -229,7 +245,18 @@ def _value_gate_pass(m, vg: dict, web_cont: dict | None = None) -> bool:
     yield_basis）；可持续口径不可得时回退原单年口径。
     分红率 30~70 已降为评分项；硬门槛为覆盖约束（OCF 或 FCF / 分红中位数≥1.0，
     银保豁免）。覆盖数据不足时放行交打分层。
+    营收稳定性硬门槛（strategy-step7）：近N年营收CAGR<0 或 近M报告期≥K期
+    营收同比下滑 → 出局；营收数据缺失（revenue_unknown）放行，不当0、不误杀。
     """
+    rs = vg.get("revenue_stability", {})
+    if rs.get("enabled", False):
+        if m.revenue_basis != "revenue_unknown":
+            # 营收数据缺失放行（宁缺勿错杀）；可得即硬卡
+            if getattr(m, "revenue_cagr_3y", None) is not None \
+                    and m.revenue_cagr_3y < 0:
+                return False
+            if getattr(m, "revenue_decline_flag", None):
+                return False
     cont_min = int(vg.get("cont_div_min", 10))
     cont = m.cont_div_years
     if cont is None or cont < cont_min:
@@ -425,6 +452,9 @@ def build_snapshot(trade_day: date = None, save: bool = True) -> pd.DataFrame:
             "np_growth_note": m.np_growth_note,
             "ocf_to_np_3y": m.ocf_to_np_3y,
             "pb_bonus_blocked_reason": m.pb_bonus_blocked_reason,
+            "revenue_cagr_3y": m.revenue_cagr_3y,
+            "revenue_decline_flag": m.revenue_decline_flag,
+            "revenue_basis": m.revenue_basis,
             "ocf_to_np": m.ocf_to_np,
             "price_position": m.price_position, "roe_3y": m.roe_3y,
             "data_date": m.data_date,

@@ -1,0 +1,96 @@
+# -*- coding: utf-8 -*-
+"""阶段7营收稳定性硬门槛回归测试：减收增利企业不得系统性放行。
+
+跑法（backend 目录）：./.venv/bin/python -m pytest tests/ -q
+"""
+import sys
+from pathlib import Path
+
+import pandas as pd
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from app import cleaner  # noqa: E402
+from app.scoring import Metrics  # noqa: E402
+from app.snapshot import _value_gate_pass  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent.parent
+
+VG = {"enabled": True, "cont_div_min": 10, "yield_min": 4.0,
+      "sustainable_yield_min": 4.0,
+      "revenue_stability": {"enabled": True, "revenue_cagr_years": 3,
+                            "revenue_decline_periods": 4,
+                            "revenue_decline_threshold": 3}}
+
+
+def _m(**kw) -> Metrics:
+    m = Metrics(symbol="000000", name="测试", industry="", close=10.0,
+                dividend_yield=5.0, sustainable_yield=5.0,
+                yield_basis="median_3y", cont_div_years=12, payout_ratio=50)
+    for k, v in kw.items():
+        setattr(m, k, v)
+    return m
+
+
+def test_revenue_cagr_negative_excluded():
+    m = _m(revenue_cagr_3y=-4.39, revenue_decline_flag=True)
+    assert not _value_gate_pass(m, dict(VG))
+
+
+def test_revenue_decline_flag_excluded():
+    # 营收CAGR为正但近4报告期≥3期下滑 → 出局（减收增利不得放行）
+    m = _m(revenue_cagr_3y=2.0, revenue_decline_flag=True)
+    assert not _value_gate_pass(m, dict(VG))
+
+
+def test_revenue_unknown_passes():
+    # 营收数据缺失 → 标 revenue_unknown 放行（不当0、不误杀）
+    m = _m(revenue_cagr_3y=None, revenue_decline_flag=None,
+           revenue_basis="revenue_unknown")
+    assert _value_gate_pass(m, dict(VG))
+
+
+def test_revenue_healthy_passes():
+    m = _m(revenue_cagr_3y=3.0, revenue_decline_flag=False)
+    assert _value_gate_pass(m, dict(VG))
+
+
+def test_gate_disabled_keeps_old_behavior():
+    vg = dict(VG)
+    vg["revenue_stability"] = {"enabled": False}
+    m = _m(revenue_cagr_3y=-10.0, revenue_decline_flag=True)
+    assert _value_gate_pass(m, vg)
+
+
+def test_revenue_stability_stats_real_cache_changhong_huayi():
+    # 真实缓存回归：长虹华意(000404) 营收连续下滑
+    p = ROOT / "backend" / "cache" / "financial" / "000404.json"
+    if not p.exists():
+        return  # 缓存文件缺失时跳过（回归用例在 test_changhong_huayi 中硬断言）
+    fin = pd.DataFrame.from_records(pd.read_json(p)["rows"])
+    s = cleaner.revenue_stability_stats(fin, cagr_years=3, decline_periods=4)
+    assert s["cagr"] is not None and s["cagr"] < 0
+    assert s["decline_count"] is not None and s["decline_count"] >= 3
+
+
+def test_revenue_stability_stats_empty():
+    s = cleaner.revenue_stability_stats(None)
+    assert s == {"cagr": None, "decline_count": None}
+
+
+def test_revenue_stability_stats_insufficient_window():
+    # 年报跨度不足（只有2个年度值）→ CAGR 不算，不下结论
+    rows = [{"报告期": f"{y}-12-31", "营业总收入": 100.0}
+            for y in (2024, 2025)]
+    s = cleaner.revenue_stability_stats(pd.DataFrame(rows))
+    assert s["cagr"] is None
+    assert s["decline_count"] is None  # 无同比增长率列 → None
+
+
+def test_revenue_stability_stats_decline_window_incomplete():
+    # 同比增长率仅2期可得 → 下滑期数不下结论
+    rows = [{"报告期": f"{y}-12-31", "营业总收入": 100.0,
+             "营业总收入同比增长率": v}
+            for y, v in ((2022, -5.0), (2023, -5.0))]
+    s = cleaner.revenue_stability_stats(pd.DataFrame(rows))
+    assert s["decline_count"] is None

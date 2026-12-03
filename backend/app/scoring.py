@@ -56,6 +56,9 @@ class Metrics:
     fcf_cover_basis: Optional[str] = None     # 银保不适用标 na_bank_insurance
     coverage_basis: Optional[str] = None      # 银保不适用标 na_bank_insurance
     pb_bonus_blocked_reason: Optional[str] = None  # PB低位加分被阻断的原因（不静默）
+    revenue_cagr_3y: Optional[float] = None   # 近3年营收CAGR %（营收稳定性门槛）
+    revenue_decline_flag: Optional[bool] = None  # 近4报告期≥3期营收同比下滑
+    revenue_basis: Optional[str] = None       # revenue_unknown=营收数据缺失放行
     data_date: Optional[str] = None           # 五类缓存中最旧的刷新日期（数据截至）
 
 

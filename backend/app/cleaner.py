@@ -220,6 +220,50 @@ def np_growth_stats(fin_df, years: int = 3) -> dict:
         return out
 
 
+def revenue_stability_stats(fin_df, cagr_years: int = 3,
+                            decline_periods: int = 4) -> dict:
+    """近N年营收CAGR + 近M个报告期营收同比下滑期数（营收稳定性硬门槛）。
+
+    - CAGR：年报（报告期含12-31）营业总收入，近 cagr_years+1 个年度值，
+      跨度须等于 cagr_years，任一年缺失整段不算（禁止混口径拼 CAGR）；
+    - 下滑期数：最近 decline_periods 个报告期（含季报）营业总收入同比增长率
+      <0 的期数；非空值不足 3 期 → None（窗口不完整不下结论）。
+    两者均不可得时均为 None：上层标 revenue_unknown 放行，不当0、不误杀。
+    """
+    out: dict = {"cagr": None, "decline_count": None}
+    if fin_df is None or fin_df.empty:
+        return out
+    try:
+        report_col = _pick_col(fin_df, ["报告期"])
+        rev_col = _pick_col(fin_df, ["营业总收入"])
+        yoy_col = _pick_col(fin_df, ["营业总收入同比增长率"])
+        if report_col is None or rev_col is None:
+            return out
+        df = fin_df.copy()
+        df["_报告"] = df[report_col].astype(str)
+        ann = df[df["_报告"].str.contains("12-31", na=False)].copy()
+        ann["_年"] = ann["_报告"].str[:4]
+        ann = ann.drop_duplicates(subset="_年", keep="first").sort_values("_年")
+        pairs = [(int(y), float(v)) for y, v in
+                 zip(ann["_年"], pd.to_numeric(ann[rev_col], errors="coerce"))
+                 if pd.notna(v)]
+        if len(pairs) >= cagr_years + 1:
+            tail = pairs[-(cagr_years + 1):]
+            span = tail[-1][0] - tail[0][0]
+            if span == cagr_years and tail[0][1] > 0 and tail[-1][1] > 0:
+                cagr = ((tail[-1][1] / tail[0][1]) ** (1 / cagr_years) - 1) * 100
+                out["cagr"] = round(cagr, 2)
+        if yoy_col is not None:
+            srt = df.sort_values("_报告")
+            yoy = pd.to_numeric(srt[yoy_col], errors="coerce").dropna()
+            tail = yoy[-decline_periods:]
+            if len(tail) >= 3:
+                out["decline_count"] = int((tail < 0).sum())
+        return out
+    except Exception:
+        return out
+
+
 def cash_quality_3y(cash_df, years: int = 3) -> Optional[float]:
     """近 N 年净现比中位数（逐年 OCF/净利润 比值的中位数，median 参数化口径）。
 
