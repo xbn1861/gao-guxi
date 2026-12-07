@@ -88,7 +88,6 @@ onMounted(() => load())
           <span class="tabular-nums text-terminal-red">{{ stats.zangu ?? 0 }}</span>
           / 🚀 <span class="tabular-nums">{{ state.growth?.passed?.length ?? 0 }}</span>
           / 💎 <span class="tabular-nums">{{ state.quality?.passed?.length ?? 0 }}</span>
-          <template v-if="dataDate"> · 数据截至 <span class="tabular-nums">{{ dataDate }}</span></template>
         </div>
       </section>
 
