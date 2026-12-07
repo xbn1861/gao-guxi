@@ -18,6 +18,9 @@ from .params import bonus_max, load_params
 
 log = logging.getLogger(__name__)
 
+# 日K增量失败留痕（12-07）：东财 push2 IP 封禁曾致日K停更 4 天无人发现（静默 except）
+KLINE_FAILS: dict = {}
+
 ROOT = Path(__file__).resolve().parent.parent.parent  # 仓库根目录
 
 
@@ -124,8 +127,11 @@ def build_metrics(r: pd.Series, now: pd.Timestamp, params: dict) -> scoring.Metr
             date_col="日期",
             max_stale_days=params.get("cache", {}).get("kline_max_stale_days", 30))
         pos = cleaner.price_position(hist)
-    except Exception:
+    except Exception as e:
+        # 12-07 留痕：增量失败不再静默——计数上抛 data.json（kline_stale_count）
         pos = None
+        KLINE_FAILS[symbol] = f"{type(e).__name__}: {e}"
+        log.warning("日K增量失败[%s]，位置%%置 None: %s", symbol, e)
 
     # 可持续股息率：近3年现金分红中位数(或最低)/当前总市值。
     # 追加约束3：总市值用快照已拉取的 total_mv，不新增拉取；股本恒定时
@@ -374,6 +380,7 @@ def build_snapshot(trade_day: date = None, save: bool = True) -> pd.DataFrame:
 
     save=False 时纯内存计算（静态化 build_static.py 用），不落库不写 Redis。
     """
+    KLINE_FAILS.clear()  # 12-07 留痕：每轮构建重置日K失败计数
     params = load_params(refresh=True)
     now = pd.Timestamp.now()
     spot = fetcher.fetch_spot()
@@ -530,6 +537,7 @@ def build_snapshot(trade_day: date = None, save: bool = True) -> pd.DataFrame:
     df = pd.DataFrame(rows)
     df.attrs["pe_source"] = pe_source
     df.attrs["spot"] = spot  # 全市场快照引用（成长池海选复用，不二次拉取）
+    df.attrs["kline_stale_count"] = len(KLINE_FAILS)  # 12-07 留痕：日K增量失败数
     if vg.get("enabled", False):
         log.info("价值白马硬门槛剔除 %d 只，入表 %d 只", skipped, len(df))
     if not df.empty:

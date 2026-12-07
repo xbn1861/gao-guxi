@@ -275,6 +275,7 @@ def main() -> None:
             "hard_gate_pass_count": hard_gate_pass_count,
             "final_list_count": final_list_count,
             "industry_unknown_count": sum(1 for row in data_rows if row["industry_unknown"]),
+            "kline_stale_count": snap_df.attrs.get("kline_stale_count", 0),
             "growth": growth_data,
             "quality": quality_data,
             "rows": data_rows,

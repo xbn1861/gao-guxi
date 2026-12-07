@@ -291,17 +291,77 @@ def _hist_east(symbol: str, start: str, end: str, adjust: str) -> pd.DataFrame:
                   start_date=start, end_date=end, adjust=adjust)
 
 
+_tencent_last = [0.0]        # 腾讯节流锚点
+
+
+def _hist_tencent(symbol: str, start: str, end: str, adjust: str = "qfq") -> "pd.DataFrame | None":
+    """腾讯 ifzq fqkline 日K兜底（2026-12-07 新增）：东财 push2 IP 封禁期间的活源。
+
+    无 key、数据到当日；北交所（4/8/920 开头）腾讯不覆盖，返回 None。
+    节流 1.5s/次防隐性限流（ifzq 几百只连拉会 501）。列结构与东财口径一致：
+    日期/最高/最低/收盘（与 kline 缓存行结构相同）。
+    """
+    import json as _json
+    import time as _time
+    import urllib.request
+    if symbol.startswith(("4", "8", "920")):
+        return None
+    wait = _tencent_last[0] + 1.5 - _time.time()
+    if wait > 0:
+        _time.sleep(wait)
+    _tencent_last[0] = _time.time()
+    pfx = ("sh" if symbol.startswith(("6", "5", "9")) else "sz") + symbol
+    url = (f"https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?"
+           f"param={pfx},day,,,400,qfq")
+    d = _json.loads(urllib.request.urlopen(
+        urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"}),
+        timeout=15).read().decode())
+    data = d["data"][pfx]
+    bars = data.get("qfqday") or data.get("day") or []
+    if not bars:
+        return None
+    rows: list = [(b[0],
+                   float(b[3]) if len(b) > 3 and b[3] else None,
+                   float(b[4]) if len(b) > 4 and b[4] else None,
+                   float(b[2])) for b in bars]
+    out = pd.DataFrame(rows, columns=["日期", "最高", "最低", "收盘"])
+
+    def _iso(x):
+        return None if x is None else (x if "-" in x else f"{x[:4]}-{x[4:6]}-{x[6:]}")
+
+    s2, e2 = _iso(start), _iso(end)
+    if s2:
+        out = out[out["日期"] >= s2]
+    if e2:
+        out = out[out["日期"] <= e2]
+    if out.empty:
+        return None
+    return out
+
+
 def fetch_hist(symbol: str, start: str, end: str, adjust: str = "qfq") -> pd.DataFrame:
-    """个股日K历史（前复权，东财单源），用于位置% 计算。start/end: '20251201'。"""
+    """个股日K历史（前复权，东财→腾讯兜底），用于位置% 计算。start/end: '20251201'。
+
+    12-07 修：不走 _try_sources——其 MIN_ROWS(kline)=5 源级校验会拒掉
+    增量区间的小 df（3 根 bar），致日K增量永远失败；校验交给
+    get_df_incremental 的合并层（合并后全历史 ≥5 根，口径不变）。
+    """
     import os
     if os.environ.get("GAO_GUXI_KLINE_OFFLINE") == "1":
         # 盘前无新bar或东财限流时用：跳过逐只重试，直接走缓存兜底
         raise RuntimeError(f"kline 离线开关生效，跳过拉取: {symbol}")
-    df, _ = _try_sources([("东财", lambda s: _hist_east(s, start, end, adjust))],
-                         symbol, kind="kline")
-    if df is None:
-        raise RuntimeError(f"日K历史全源失败: {symbol}")
-    return df
+    last_err: Exception | None = None
+    for name, fn in [("东财", lambda s: _hist_east(s, start, end, adjust)),
+                     ("腾讯", lambda s: _hist_tencent(s, start, end, adjust))]:
+        try:
+            df = fn(symbol)
+            if df is not None and not df.empty:
+                return df
+            log.debug("日K[%s] %s 源空结果", symbol, name)
+        except Exception as e:  # 单源失败即停不重试（限流纪律），直接切下一源
+            last_err = e
+            log.warning("日K源[%s] %s 失败: %s", name, symbol, e)
+    raise RuntimeError(f"日K历史全源失败: {symbol}（last: {type(last_err).__name__}）")
 
 
 # ---------- 分红：东财 → Tushare(预留) ----------
