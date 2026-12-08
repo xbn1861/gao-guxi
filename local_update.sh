@@ -13,6 +13,9 @@ unset PYTHONPATH
 # 境内源直连更快更稳；no_proxy=* 强制绕过（仅 unset 环境变量挡不住系统代理）
 unset http_proxy https_proxy all_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY
 export no_proxy="*" NO_PROXY="*"
+# Tushare 预留备源 token：本体在 ~/.zshenv（私有），不硬编码进本公开仓库；
+# 未配置时 tushare_source 返回 None，源链自动跳到下一备源，不影响主流程
+[ -f "$HOME/.zshenv" ] && source "$HOME/.zshenv"
 LOG() { echo "[$(date '+%H:%M:%S')] $*"; }
 
 # 0. 拉最新代码
