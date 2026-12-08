@@ -89,6 +89,38 @@ _kline_rank = None           # 探测后的源排序 [(name, fn)]
 _tencent_last = [0.0]        # 腾讯节流锚点
 _last_reprobe = [0.0]        # 上次重探时间（全源失败后自动重探，让解禁的源回池）
 
+def _kline_tickflow(sym: str, s: str, e: str):
+    """TickFlow 托管 API 日K兜底（2026-12-08 新增）：前复权含成交额, 当日 bar 可用,
+    托管服务无 IP 封禁。key 从 TICKFLOW_API_KEY 环境变量读取, 未配置返回 None 自动出池。"""
+    import json as _json, os as _os, urllib.request
+    key = _os.getenv("TICKFLOW_API_KEY")
+    if not key:
+        return None
+    symbol = sym + (".SH" if sym.startswith(("6", "5", "9")) else ".SZ")
+    url = f"https://api.tickflow.org/v1/klines?symbol={symbol}&period=1d&count=400&adjust=forward"
+    try:
+        req = urllib.request.Request(url, headers={"x-api-key": key, "User-Agent": "Mozilla/5.0"})
+        d = _json.loads(urllib.request.urlopen(req, timeout=15).read().decode())
+        data = d.get("data") or {}
+        ts_list = data.get("timestamp") or []
+        if not ts_list:
+            return None
+        from datetime import datetime as _dt
+        rows = [(_dt.fromtimestamp(t / 1000).strftime("%Y-%m-%d"),
+                 data["high"][i], data["low"][i], data["close"][i])
+                for i, t in enumerate(ts_list)]
+        out = pd.DataFrame(rows, columns=["日期", "最高", "最低", "收盘"])
+        def _iso(x):
+            return None if x is None else (x if "-" in x else f"{x[:4]}-{x[4:6]}-{x[6:]}")
+        s2, e2 = _iso(s), _iso(e)
+        if s2:
+            out = out[out["日期"] >= s2]
+        if e2:
+            out = out[out["日期"] <= e2]
+        return out if not out.empty else None
+    except Exception:
+        return None
+
 def _kline_east(sym, s, e):
     return fetcher.fetch_hist(sym, s, e)
 
@@ -96,7 +128,8 @@ def _probe_kline_sources():
     """连通性+速度探测：小样本拉取 sz000001，按延迟升序返回可用源。"""
     from datetime import datetime, timedelta
     cands = [("tencent", _kline_tencent),
-             ("east", _kline_east)]
+             ("east", _kline_east),
+             ("tickflow", _kline_tickflow)]
     # 动态窗口：近 30 天，跨年/跨节假日也能取到数据
     start = (datetime.now() - timedelta(days=30)).strftime("%Y-%m-%d")
     end = datetime.now().strftime("%Y-%m-%d")
