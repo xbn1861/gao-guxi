@@ -445,9 +445,30 @@ def _cf_tushare(symbol: str):
     return tushare_source.cashflow(symbol)
 
 
+def _cf_ths(symbol: str) -> pd.DataFrame:
+    """同花顺现金流量表备源（12-08 南哥点单，数据源三级分类）：列名映射到东财口径。
+
+    THS 数值为「840.59亿」中文单位——由 cache.get_df 链的 sanitize_df（亿→元）统一清洗；
+    分红支出映射 ASSIGN_DIVIDEND_PORFIT（含利息口径，cleaner 已有 DIV_PAY 缺失回退）。
+    """
+    import akshare as ak
+    df = _retry(ak.stock_financial_cash_ths, symbol=symbol, indicator="按报告期")
+    if df is None or df.empty:
+        return df
+    col_ocf = next((c for c in df.columns if "经营活动产生的现金流量净额" in c), None)
+    col_div = next((c for c in df.columns if "分配股利、利润或偿付利息" in c), None)
+    if not col_ocf or "报告期" not in df.columns:
+        return pd.DataFrame()
+    rename = {"报告期": "REPORT_DATE", col_ocf: "NETCASH_OPERATE"}
+    if col_div:
+        rename[col_div] = "ASSIGN_DIVIDEND_PORFIT"
+    return df[["报告期", col_ocf] + ([col_div] if col_div else [])].rename(columns=rename)
+
+
 def fetch_cashflow(symbol: str) -> Tuple[Optional[pd.DataFrame], Optional[str]]:
     """现金流量表，多源容错，用于净现比与 FCF 覆盖倍数。"""
     return _try_sources([("东财", _cf_east),
+                         ("同花顺", _cf_ths),
                          ("Tushare", _cf_tushare)], symbol, kind="cashflow")
 
 
