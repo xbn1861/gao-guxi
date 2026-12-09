@@ -6,6 +6,7 @@
 - 列名映射集中在这一层，接口随数据源改版变动时只改这里。
 """
 import logging
+import os
 import time
 from typing import Callable, List, Optional, Tuple
 
@@ -150,6 +151,65 @@ def _spot_industry_map_ths() -> dict:
     return out
 
 
+def _spot_industry_map_tf() -> dict:
+    """TickFlow 申万二级池行业映射（备三，12-09 加）：东财 push2/push2his 整域封锁、
+    同花顺 blockrank 502 时的托管 API 通路。
+
+    GET /v1/universes 拿 CN_Equity_SW2_* 池清单（335 池）→ POST /v1/universes/batch
+    分块批量取成员（100 池/次，~4 次，4430 只约 90s）；门禁同口径（≥1000 条）。
+    key 读环境变量 TICKFLOW_API_KEY（local_update.sh source ~/.zshenv 注入），
+    未配置直接抛错走缓存兜底。curl 子进程直连（urllib 拒默认 UA 403＋chunked 挂死）。
+    """
+    import json
+    import random
+    import subprocess
+    key = os.environ.get("TICKFLOW_API_KEY", "")
+    if not key:
+        raise RuntimeError("TICKFLOW_API_KEY 未配置")
+    api = "https://api.tickflow.org"
+
+    def _get(url: str) -> dict:
+        # urllib 读该接口 chunked 响应会挂死（实测 60s 超时），curl 同 URL 秒回 → 走 curl 子进程；
+        # 单次偶发空返回（限流抖动）重试 2 次，仍失败返回 {} 由调用方跳过该池
+        for i in range(3):
+            r = subprocess.run(
+                ["curl", "-s", "-m", "60", url, "-H", f"x-api-key: {key}",
+                 "-H", "User-Agent: Mozilla/5.0"],
+                capture_output=True, text=True)
+            if r.stdout.strip():
+                try:
+                    return json.loads(r.stdout)
+                except ValueError:
+                    pass
+            time.sleep(1.0 + i)
+        return {}
+
+    data = _get(f"{api}/v1/universes").get("data") or []
+    pools = [u["id"] for u in data if str(u.get("id", "")).startswith("CN_Equity_SW2_")]
+    out: dict = {}
+    # 批量取池详情（100 池/次，~4 次拉完 4430 只）：逐池单拉 335 次太慢（12-09 实测）
+    for i in range(0, len(pools), 100):
+        chunk = pools[i:i + 100]
+        body = json.dumps({"ids": chunk})
+        r = subprocess.run(
+            ["curl", "-s", "-m", "60", f"{api}/v1/universes/batch", "-X", "POST",
+             "-H", f"x-api-key: {key}", "-H", "Content-Type: application/json",
+             "-H", "User-Agent: Mozilla/5.0", "-d", body],
+            capture_output=True, text=True)
+        try:
+            details = json.loads(r.stdout).get("data") or {}
+        except ValueError:
+            details = {}
+        for pid, d in details.items():
+            name = (d.get("name") or "").replace("SW2", "", 1)
+            for sym in d.get("symbols") or []:
+                code = str(sym).split(".")[0].zfill(6)
+                if code.isdigit() and len(code) == 6:
+                    out[code] = name
+        time.sleep(0.5)
+    return out
+
+
 def _industry_map_cache_path():
     import json
     from pathlib import Path
@@ -193,7 +253,13 @@ def _spot_industry_map() -> dict:
             # THS 异常（如 py_mini_racer 原生库缺失）不得跳过缓存兜底（12-03 实测）
             log.warning("THS行业映射失败: %s", e)
         if not _industry_map_gate(out):
-            out = {}
+            try:
+                out = _spot_industry_map_tf()
+            except Exception as e:
+                # TickFlow 异常（key 未配置/接口超时）同样走缓存兜底（12-09 加）
+                log.warning("TickFlow行业映射失败: %s", e)
+            if not _industry_map_gate(out):
+                out = {}
     if _industry_map_gate(out):
         _industry_map_save(out)
         return out
