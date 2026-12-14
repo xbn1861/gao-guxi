@@ -220,6 +220,35 @@ def _industry_map_cache_path():
 # 半截映射（如 THS 中断残片 920xxx 100 条）不得落盘、旧缓存低于门限视为无效
 INDUSTRY_MAP_MIN_ENTRIES = 1000
 
+# 手工兜底映射（源覆盖不全时用）：东财 clist f100 / THS / TickFlow 三个源都没收到的
+# 个股，人工核实来源后在此登记，merge 发生在「落盘前」和「读缓存返回前」两处——
+# 否则次日源刷新会把补丁覆盖掉（12-14 华域汽车实测：clist 漏收导致行业列空白、
+# 走 overall_fallback 分组、弱周期 3 分拿不到）。只收录已核实条目，勿凭印象加。
+INDUSTRY_MAP_PATCH = {
+    "600741": "汽车零部件",  # 华域汽车；东财 f127 2026-12-14 核实，clist f100 漏收
+}
+
+
+def _industry_map_apply_patch(m: dict) -> dict:
+    """把手工兜底条目并进映射；源已给出的值不覆盖（源更权威）。"""
+    out = dict(m or {})
+    for code, name in INDUSTRY_MAP_PATCH.items():
+        out.setdefault(code, name)
+    return out
+
+
+# 覆盖率回退门禁（12-14 加，实测教训）：部分源只覆盖若干板块（THS blockrank 缺
+# 银行板块、TickFlow 池清单也不全），条目数仍能过 1000 门禁，却把旧的全量映射
+# 覆盖成残片——当日表内 10 行行业整列空白、industry_unknown 从 1 涨到 10。
+# 因此新映射条目数低于旧缓存 95% 时视为回退，保留旧缓存。
+INDUSTRY_MAP_REGRESSION_RATIO = 0.95
+
+
+def _industry_map_is_regression(new: dict, old: dict) -> bool:
+    if not new or not old:
+        return False
+    return len(new) < len(old) * INDUSTRY_MAP_REGRESSION_RATIO
+
 
 def _industry_map_gate(m: dict) -> bool:
     return bool(m) and len(m) >= INDUSTRY_MAP_MIN_ENTRIES
@@ -261,16 +290,28 @@ def _spot_industry_map() -> dict:
             if not _industry_map_gate(out):
                 out = {}
     if _industry_map_gate(out):
+        old = {}
+        if cache_file.exists():
+            try:
+                old = json.loads(cache_file.read_text())
+            except Exception:
+                old = {}
+        if _industry_map_is_regression(out, old):
+            log.warning("行业映射覆盖率回退(%d < 旧缓存 %d×%.0f%%)，保留旧缓存",
+                        len(out), len(old), INDUSTRY_MAP_REGRESSION_RATIO * 100)
+            if _industry_map_gate(old):
+                return _industry_map_apply_patch(old)
+        out = _industry_map_apply_patch(out)
         _industry_map_save(out)
         return out
     if cache_file.exists():
         try:
             m = json.loads(cache_file.read_text())
             if _industry_map_gate(m):
-                return m
+                return _industry_map_apply_patch(m)
         except Exception:
             pass
-    return {}
+    return _industry_map_apply_patch({})
 
 
 def _spot_industry_map_em() -> dict:
