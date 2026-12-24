@@ -49,7 +49,7 @@ def test_bonus_denied_when_dividend_cut():
 
 def test_bonus_denied_when_coverage_broken():
     # 覆盖失守（有值且 <1.0）→ 不加分
-    assert pb_percentile_bonus(_m(coverage_ocf=None, coverage_fcf=0.5), PARAMS) == 0
+    assert pb_percentile_bonus(_m(coverage_ocf=0.5), PARAMS) == 0
 
 
 def test_position_missing_degrades():

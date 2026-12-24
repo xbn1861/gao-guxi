@@ -61,7 +61,7 @@ def inject_bank_sample(rows: list, params: dict) -> list:
     m = Metrics(symbol="BANK001", name="银保分母验证(注入)", industry="银行",
                 is_bank=True, close=5.0, pb=0.6, dividend_yield=6.5,
                 cont_div_years=12, sustainable_yield=5.0, yield_basis="median_3y",
-                coverage_ocf=1.2, coverage_fcf=0.8, roe_3y=11.5, div_yoy=8,
+                coverage_ocf=1.2, roe_3y=11.5, div_yoy=8,
                 payout_ratio=30, pb_percentile=0.08, price_position=35,
                 np_yoy=2, is_csoe=True)
     sc = total_score(m, params)

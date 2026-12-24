@@ -52,7 +52,7 @@ def test_gate_change_via_config():
 
 def test_full_pass_stock():
     """四大门槛全中 + PB历史低位加分。"""
-    m = _m(is_csoe=True, pb_percentile=0.08, coverage_ocf=1.2, coverage_fcf=0.8)
+    m = _m(is_csoe=True, pb_percentile=0.08, coverage_ocf=1.2)
     score = total_score(m, PARAMS)
     gates = check_gates(m, PARAMS)
     pool, _ = classify(m, gates, PARAMS)

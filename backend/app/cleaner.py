@@ -449,7 +449,9 @@ def coverage_metrics_3y(cash_df: Optional[pd.DataFrame]) -> tuple:
 
     - OCF 中位数：经营活动现金流净额（近3行中位）；
     - FCF 中位数：经营现金流净额 − 资本开支（均有值的行）；
-    - 分红支出中位数：DIV_PAY > 0 的行。
+    - 分红支出中位数：DIV_PAY > 0 的行；该列缺失或空值时回退东财口径
+      ASSIGN_DIVIDEND_PORFIT（含利息、偏保守，与 cashflow_metrics 同口径）——
+      东财现金流缓存无 DIV_PAY 列，缺此回退会让覆盖倍数恒 None（12-24 修）。
     缺失返回 None（数据不足交打分层，宁缺勿错杀）。
     """
     if cash_df is None or cash_df.empty:
@@ -458,10 +460,23 @@ def coverage_metrics_3y(cash_df: Optional[pd.DataFrame]) -> tuple:
         df = cash_df.copy()
         if "REPORT_DATE" in df.columns:
             df = df.sort_values("REPORT_DATE")
-        df = df.tail(3)
-        ocf = pd.to_numeric(df.get("NETCASH_OPERATE"), errors="coerce").dropna()
-        capex = pd.to_numeric(df.get("CONSTRUCT_LONG_ASSET"), errors="coerce")
-        div = pd.to_numeric(df.get("DIV_PAY"), errors="coerce")
+            # 口径必须取年报（12-31），不能取最近3个报告期——东财现金流是季度累计值，
+            # 取 Q1/Q2/Q3 会把单季度分红与半年累计 OCF 相比，覆盖倍数完全失真（12-24 修）
+            annual = df[df["REPORT_DATE"].astype(str).str.contains("-12-31")]
+            df = annual.tail(3) if not annual.empty else df.tail(3)
+        else:
+            df = df.tail(3)
+        nan_col = pd.Series([float("nan")] * len(df), index=df.index)
+
+        def _col(name: str):
+            """列存在则取数值序列，缺失整列退回全 NaN（避免 to_numeric(None) 返回标量）。"""
+            return pd.to_numeric(df[name], errors="coerce") if name in df.columns else nan_col
+
+        ocf = _col("NETCASH_OPERATE").dropna()
+        capex = _col("CONSTRUCT_LONG_ASSET")
+        div = _col("DIV_PAY")
+        if "ASSIGN_DIVIDEND_PORFIT" in df.columns:
+            div = div.fillna(_col("ASSIGN_DIVIDEND_PORFIT"))
         div = div[div > 0].dropna()
         ocf_med = round(float(ocf.median()), 2) if len(ocf) else None
         div_med = round(float(div.median()), 2) if len(div) else None

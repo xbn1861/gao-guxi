@@ -39,6 +39,20 @@ def _fi_hit(industry: str, name: str = "") -> bool:
     return False
 
 
+def _is_insurance(symbol: str, industry: str, name: str, params: dict) -> bool:
+    """保险显式豁免判定（12-24 立）：保险集团经营现金流口径不适用，净现比/覆盖倍数
+    结构性不可得——名单内或行业/名称命中保险词即豁免，行级标 na_insurance。
+
+    名单在 strategy_params.json value_gate.insurance_symbols，避免只靠名称（中国平安
+    这类不含"保险"二字）漏判、也避免按行业空就误放行。
+    """
+    listed = (params.get("value_gate", {}) or {}).get("insurance_symbols") or []
+    if str(symbol) in {str(s) for s in listed}:
+        return True
+    text = f"{industry or ''}{name or ''}"
+    return any(k in text for k in ("保险", "人寿", "财险", "养老险", "健康险", "再保险"))
+
+
 def first_stage_candidates(spot: pd.DataFrame, params: dict) -> pd.DataFrame:
     """第一段行情宽松筛（snapshot.py 与 populate_cache.py 共用，改门槛自动同步）。
 
@@ -187,12 +201,12 @@ def build_metrics(r: pd.Series, now: pd.Timestamp, params: dict) -> scoring.Metr
         ocf_cover_basis = None
 
     # 覆盖约束数据：近3年 OCF/FCF/分红支出 中位数 → 覆盖倍数
-    coverage_ocf, coverage_fcf, _div_med = cleaner.coverage_metrics_3y(cash_df)
-    if _div_med:
-        coverage_ocf = round(coverage_ocf / _div_med, 2) if coverage_ocf is not None else None
-        coverage_fcf = round(coverage_fcf / _div_med, 2) if coverage_fcf is not None else None
+    coverage_ocf, _coverage_fcf_unused, _div_med = cleaner.coverage_metrics_3y(cash_df)
+    # 12-24 裁决：FCF 覆盖已从评分与门槛里彻底摘除，只保留 OCF 单口径
+    if _div_med and coverage_ocf is not None:
+        coverage_ocf = round(coverage_ocf / _div_med, 2)
     else:
-        coverage_ocf = coverage_fcf = None
+        coverage_ocf = None
 
     # 多年化成长（阶段3）：近3年分红/净利 CAGR，缺失降级单年并标记 basis；
     # 净现比近3年中位数（单年 ocf_to_np 保留展示）
@@ -207,13 +221,16 @@ def build_metrics(r: pd.Series, now: pd.Timestamp, params: dict) -> scoring.Metr
     # PB 低位加分阻断原因（阶段3任务5）：条件不满足时显式标记，不静默
     roe_3y_val = cleaner.roe_3y_avg(fin_df, now)
     pb_bonus_blocked_reason = scoring.pb_bonus_block_reason(
-        pb_pct, roe_3y_val, div.get("div_yoy"), coverage_ocf, coverage_fcf, params)
+        pb_pct, roe_3y_val, div.get("div_yoy"), coverage_ocf, params)
 
     industry = str(r.get("industry", ""))
     # 银保判定（阶段4）：豁免净现比+FCF+覆盖稳定性，行级显式标 na_bank_insurance；
     # 非银保但 FCF/净现比缺失（数据缺失）→ na_field_missing（阶段6拍板：缺失≠0分）
     is_bank = _fi_hit(industry, str(r["name"]))
-    if is_bank:
+    is_insurance = _is_insurance(symbol, industry, str(r["name"]), params)
+    if is_insurance:
+        na_basis = "na_insurance"        # 12-24 起保险显式豁免（不再走"缺失放行"）
+    elif is_bank:
         na_basis = "na_bank_insurance"
     elif ocf_to_np is None or fcf_cover is None:
         na_basis = "na_field_missing"
@@ -237,12 +254,12 @@ def build_metrics(r: pd.Series, now: pd.Timestamp, params: dict) -> scoring.Metr
         div_gap_count=div["div_gap_count"],
         no_recent_dividend=div["no_recent_dividend"],
         is_bank=is_bank,
+        is_insurance=is_insurance,
         cont_div_years=div.get("cont_years"),
         cont_div_first_fy=div.get("first_fy"),
         sustainable_yield=sustainable_yield,
         yield_basis=yield_basis,
         coverage_ocf=coverage_ocf,
-        coverage_fcf=coverage_fcf,
         np_ocf_basis=na_basis,
         fcf_cover_basis=na_basis,
         div_growth_cagr=div_growth_cagr,
@@ -303,7 +320,7 @@ def _value_gate_pass(m, vg: dict, web_cont: dict | None = None) -> bool:
                 return False
             if getattr(m, "revenue_decline_flag", None):
                 return False
-    if vg.get("require_ocf_cover_div", False) and not m.is_bank:
+    if vg.get("require_ocf_cover_div", False) and not m.is_fi:
         # 盈利质量校验（strategy-step7）：近3年OCF中位数≥分红总额中位数；
         # ocf_cover_basis=na（数据缺失）放行，不当0、不误杀
         if getattr(m, "ocf_cover_div_3y", None) is False:
@@ -322,12 +339,11 @@ def _value_gate_pass(m, vg: dict, web_cont: dict | None = None) -> bool:
         return False
     # 分红率 30~70 已降为评分项（bonus.payout_ratio）；硬门槛改覆盖约束：
     # 近3年 OCF/分红中位数≥1.0 或 FCF/分红中位数≥1.0（银行/保险豁免，阶段4专用门禁）
-    if not m.is_bank:
+    if not m.is_fi:
         cov_min = float(vg.get("coverage_min", 1.0))
         cov_ok = None
-        if m.coverage_ocf is not None or m.coverage_fcf is not None:
-            cov_ok = ((m.coverage_ocf is not None and m.coverage_ocf >= cov_min)
-                      or (m.coverage_fcf is not None and m.coverage_fcf >= cov_min))
+        if m.coverage_ocf is not None:
+            cov_ok = m.coverage_ocf >= cov_min
         if cov_ok is False:
             return False
         # cov_ok None = 覆盖数据不足 → 放行交打分层（宁缺勿错杀）
@@ -493,7 +509,6 @@ def build_snapshot(trade_day: date = None, save: bool = True) -> pd.DataFrame:
             "yield_basis": m.yield_basis or (
                 "single_year_fallback" if m.dividend_yield is not None else None),
             "coverage_ocf": m.coverage_ocf,
-            "coverage_fcf": m.coverage_fcf,
             "np_ocf_basis": m.np_ocf_basis,
             "fcf_cover_basis": m.fcf_cover_basis,
             "coverage_basis": m.coverage_basis,

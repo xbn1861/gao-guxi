@@ -35,7 +35,6 @@ def synth_pool(n=60, seed=42):
             sustainable_yield=round(rng.uniform(2.5, 7), 2),
             cont_div_years=rng.randint(8, 20),
             coverage_ocf=round(rng.uniform(0.5, 2.0), 2),
-            coverage_fcf=round(rng.uniform(0.5, 2.0), 2),
             payout_ratio=round(rng.uniform(20, 80), 1),
             pb_percentile=round(rng.uniform(0.02, 0.6), 2),
             ocf_to_np=round(rng.uniform(0.5, 1.8), 2),
@@ -53,7 +52,7 @@ def gate_pass(m, params):
     if y is None or y < float(vg.get("sustainable_yield_min", 4.0)):
         return False
     cov_min = float(vg.get("coverage_min", 1.0))
-    covs = [c for c in (m.coverage_ocf, m.coverage_fcf) if c is not None]
+    covs = [c for c in (m.coverage_ocf,) if c is not None]
     if covs and max(covs) < cov_min and not m.is_bank:
         return False
     if m.pe is not None and m.pe > float(pf.get("pe_max", 20.0)):

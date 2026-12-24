@@ -12,7 +12,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from app import classifier, cleaner  # noqa: E402
 from app.scoring import Metrics  # noqa: E402
-from app.snapshot import _merged_cont_years, _value_gate_pass  # noqa: E402
+from app.snapshot import _is_insurance, _merged_cont_years, _value_gate_pass  # noqa: E402
+from app.params import load_params  # noqa: E402
+
+PARAMS_SNAPSHOT = load_params(refresh=True)
 
 VG = {"enabled": True, "cont_div_min": 10, "yield_min": 4.0,
       "sustainable_yield_min": 4.0, "payout_min": 30, "payout_max": 70}
@@ -113,27 +116,31 @@ def _base_metrics(**kw):
 
 
 def test_coverage_gate_pass():
-    # OCF 覆盖 ≥1.0 → 通过
-    m = _base_metrics(coverage_ocf=1.2, coverage_fcf=0.8)
+    # OCF 覆盖 ≥1.0 → 通过（12-24 起 FCF 覆盖已摘除，单一口径）
+    m = _base_metrics(coverage_ocf=1.2)
     assert _value_gate_pass(m, VG_COV)
-    # FCF 覆盖 ≥1.0 → 通过（或关系）
-    m2 = _base_metrics(coverage_ocf=0.5, coverage_fcf=1.1)
-    assert _value_gate_pass(m2, VG_COV)
 
 
 def test_coverage_gate_rejects():
-    # 双覆盖均 <1.0 → 拒绝
-    m = _base_metrics(coverage_ocf=0.5, coverage_fcf=0.3)
+    # OCF 覆盖 <1.0 → 拒绝（不再有 FCF 或关系兜底）
+    m = _base_metrics(coverage_ocf=0.5)
     assert not _value_gate_pass(m, VG_COV)
 
 
 def test_coverage_gate_insufficient_data_passes():
     # 覆盖数据缺失 → 放行交打分层（缺失≠0分）
-    m = _base_metrics(coverage_ocf=None, coverage_fcf=None)
+    m = _base_metrics(coverage_ocf=None)
     assert _value_gate_pass(m, VG_COV)
 
 
-def test_coverage_gate_bank_exempt():
-    # 银行豁免覆盖约束：覆盖不达标仍通过（阶段4专用门禁接管）
-    m = _base_metrics(coverage_ocf=0.5, coverage_fcf=0.3, is_bank=True)
-    assert _value_gate_pass(m, VG_COV)
+def test_coverage_gate_fi_exempt():
+    # 银行、保险均豁免覆盖约束：覆盖不达标仍通过（阶段4专用门禁接管）
+    assert _value_gate_pass(_base_metrics(coverage_ocf=0.5, is_bank=True), VG_COV)
+    assert _value_gate_pass(_base_metrics(coverage_ocf=0.5, is_insurance=True), VG_COV)
+
+
+def test_insurance_detected_by_symbol_list():
+    # 中国平安名称/行业都不含"保险"：靠 value_gate.insurance_symbols 名单显式豁免
+    assert _is_insurance("601318", "", "中国平安", PARAMS_SNAPSHOT) is True
+    assert _is_insurance("601336", "", "新华保险", PARAMS_SNAPSHOT) is True
+    assert _is_insurance("600741", "汽车零部件", "华域汽车", PARAMS_SNAPSHOT) is False

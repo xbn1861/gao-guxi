@@ -19,7 +19,7 @@ PARAMS = load_params(refresh=True)
 
 def _m(**kw):
     base = dict(symbol="000000", name="测试", industry="", close=10.0,
-                coverage_ocf=1.2, coverage_fcf=0.8)
+                coverage_ocf=1.2)
     base.update(kw)
     return Metrics(**base)
 
@@ -32,7 +32,7 @@ def test_bank_coverage_stability_scored():
 
 def test_bank_coverage_stability_zero_when_below():
     # 银保覆盖不达标 → 0分，与非银同口径
-    m = _m(industry="银行", is_bank=True, coverage_ocf=0.5, coverage_fcf=0.4)
+    m = _m(industry="银行", is_bank=True, coverage_ocf=0.5)
     assert coverage_stability_bonus(m, PARAMS) == 0
 
 

@@ -38,14 +38,14 @@ class Metrics:
     no_recent_dividend: bool = False          # 近一年无分红（股息率归零剔除）
     np_yoy: Optional[float] = None            # 净利润同比 %
     is_bank: bool = False                     # 银行（橙杠豁免）
+    is_insurance: bool = False                # 保险（净现比/覆盖口径不适用，显式豁免）
     is_regional_bank: bool = False            # 区域银行
     is_csoe: bool = False                     # 央企国企
     cont_div_years: Optional[int] = None      # 连续分红年数（价值白马门槛）
     cont_div_first_fy: Optional[int] = None   # 分红缓存最早财年（评估窗口判断）
     sustainable_yield: Optional[float] = None # 可持续股息率 %（近3年分红中位数或最低/当前总市值）
     yield_basis: Optional[str] = None         # 可持续股息率口径：median_3y / min_3y
-    coverage_ocf: Optional[float] = None      # 近3年 OCF/分红中位数 覆盖倍数
-    coverage_fcf: Optional[float] = None      # 近3年 FCF/分红中位数 覆盖倍数
+    coverage_ocf: Optional[float] = None      # 近3年 OCF/分红中位数 覆盖倍数（12-24 起单一口径，FCF 覆盖已移除）
     div_growth_cagr: Optional[float] = None   # 近3年每股股利 CAGR %
     div_growth_basis: Optional[str] = None    # div_cagr_3y / single_year_fallback
     np_growth_cagr: Optional[float] = None    # 近3年净利 CAGR %（扣非优先）
@@ -65,8 +65,13 @@ class Metrics:
     np_revenue_consistency: Optional[str] = None  # 净利/营收一致性：ok / revenue_declining / None未校验
     data_date: Optional[str] = None           # 五类缓存中最旧的刷新日期（数据截至）
 
+    @property
+    def is_fi(self) -> bool:
+        """银行或保险：净现比 / 经营现金流覆盖倍数口径不适用（12-24 显式区分保险）。"""
+        return bool(self.is_bank or self.is_insurance)
 
-def fundamentals_sound(roe_3y, div_yoy, coverage_ocf, coverage_fcf,
+
+def fundamentals_sound(roe_3y, div_yoy, coverage_ocf,
                        params: dict) -> bool:
     """基本面未恶化（标量版）：ROE 未低于阈值 ∩ 分红未降（有值时）∩ 覆盖未失守。
 
@@ -80,13 +85,12 @@ def fundamentals_sound(roe_3y, div_yoy, coverage_ocf, coverage_fcf,
     if div_yoy is not None and div_yoy < 0:
         return False
     cov_min = float(params.get("value_gate", {}).get("coverage_min", 1.0))
-    covs = [c for c in (coverage_ocf, coverage_fcf) if c is not None]
-    if covs and max(covs) < cov_min:
+    if coverage_ocf is not None and coverage_ocf < cov_min:
         return False
     return True
 
 
-def pb_bonus_block_reason(pb_pct, roe_3y, div_yoy, coverage_ocf, coverage_fcf,
+def pb_bonus_block_reason(pb_pct, roe_3y, div_yoy, coverage_ocf,
                           params: dict):
     """PB 低位加分阻断原因（任务5收尾）：条件不满足时显式标记，不静默。
 
@@ -97,7 +101,7 @@ def pb_bonus_block_reason(pb_pct, roe_3y, div_yoy, coverage_ocf, coverage_fcf,
         return None
     if not params.get("position", {}).get("position_require_fundamentals", True):
         return None
-    if not fundamentals_sound(roe_3y, div_yoy, coverage_ocf, coverage_fcf, params):
+    if not fundamentals_sound(roe_3y, div_yoy, coverage_ocf, params):
         roe_min = float(params.get("position", {}).get(
             "roe_min", params.get("display", {}).get("roe_gold", 10.0)))
         if roe_3y is None or roe_3y < roe_min:
@@ -114,8 +118,7 @@ def _fundamentals_sound(m: Metrics, params: dict) -> bool:
     ROE 缺失 → False（位置不参与分类，低分位不得单独视为安全边际）；
     分红/覆盖缺失不否定（ROE 为主确认）。
     """
-    return fundamentals_sound(m.roe_3y, m.div_yoy, m.coverage_ocf, m.coverage_fcf,
-                              params)
+    return fundamentals_sound(m.roe_3y, m.div_yoy, m.coverage_ocf, params)
 
 
 def pb_percentile_bonus(m: Metrics, params: dict) -> int:
@@ -141,15 +144,14 @@ def coverage_stability_bonus(m: Metrics, params: dict) -> int:
     """分红覆盖稳定性（阶段3失效项替换）：多年现金流覆盖达标 → 原分红率分值。
 
     替换"分红有边界/分红率"单年评分项（硬门槛后区分度低），基于任务2的
-    多年覆盖倍数（coverage_ocf/fcf 任一 ≥ coverage_min）；不达标或缺失 → 0
+    多年覆盖倍数（coverage_ocf ≥ coverage_min，12-24 起单口径）；不达标或缺失 → 0
     （缺失不当 0 分：本项为加分项，缺失即不加）。
     阶段4收尾裁决：银保覆盖稳定性**同口径计分**（覆盖能算出的项不豁免，
     豁免只应用于"确实算不出"）；净现比豁免保留（行级 np_ocf_basis =
     na_bank_insurance）；FCF覆盖已移除独立评分（阶段6最终拍板）。
     """
     cov_min = float(params.get("value_gate", {}).get("coverage_min", 1.0))
-    covs = [c for c in (m.coverage_ocf, m.coverage_fcf) if c is not None]
-    if not covs or max(covs) < cov_min:
+    if m.coverage_ocf is None or m.coverage_ocf < cov_min:
         return 0
     return int(params.get("coverage_stability", {}).get("points", 6))
 
@@ -224,6 +226,6 @@ def _cashflow_bad(m: Metrics, params: dict) -> bool:
     cf = params.get("cashflow_quality", {})
     if m.ocf_to_np is None:
         return False
-    if cf.get("exempt_banks") and m.is_bank:
+    if cf.get("exempt_banks") and m.is_fi:
         return False
     return m.ocf_to_np < cf.get("min_ocf_to_np", 0.8)

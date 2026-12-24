@@ -1,16 +1,16 @@
 {
  "status": "ok",
  "date": "2026-12-24",
- "generated_at": "2026-12-24 18:30:33",
+ "generated_at": "2026-12-24 21:39:40",
  "source": "live",
  "teny_yield": 1.5367,
  "params_version": "2.4",
  "pe_source": "腾讯TTM",
  "source_mixed": false,
  "bonus_max": 103,
- "hard_gate_pass_count": 20,
- "final_list_count": 20,
- "industry_unknown_count": 4,
+ "hard_gate_pass_count": 19,
+ "final_list_count": 19,
+ "industry_unknown_count": 1,
  "kline_stale_count": 0,
  "growth": {
   "passed": [
@@ -153,7 +153,7 @@
    {
     "symbol": "000921",
     "name": "海信家电",
-    "industry": "",
+    "industry": "白色家电",
     "close": 25.84,
     "pe": 16.08,
     "pb": 2.04,
@@ -294,7 +294,7 @@
    {
     "symbol": "603788",
     "name": "宁波高发",
-    "industry": "",
+    "industry": "汽车零部件",
     "close": 12.5,
     "pe": 14.87,
     "pb": 1.34,
@@ -386,7 +386,7 @@
    {
     "symbol": "601336",
     "name": "新华保险",
-    "industry": "",
+    "industry": "保险",
     "close": 51.66,
     "pe": 6.27,
     "pb": 1.27,
@@ -433,7 +433,7 @@
    {
     "symbol": "002454",
     "name": "松芝股份",
-    "industry": "",
+    "industry": "汽车零部件",
     "close": 4.35,
     "pe": 19.71,
     "pb": 0.95,
@@ -570,14 +570,14 @@
     "fail_cnt": 1
    }
   ],
-  "candidates": 645
+  "candidates": 648
  },
  "quality": {
   "passed": [
    {
     "symbol": "000333",
     "name": "美的集团",
-    "industry": "",
+    "industry": "白色家电",
     "close": 94.32,
     "pe": 14.87,
     "pb": 3.42,
@@ -661,7 +661,7 @@
    {
     "symbol": "600660",
     "name": "福耀玻璃",
-    "industry": "",
+    "industry": "汽车零部件",
     "close": 57.1,
     "pe": 18.05,
     "pb": 3.98,
@@ -787,7 +787,7 @@
    {
     "symbol": "600690",
     "name": "海尔智家",
-    "industry": "",
+    "industry": "白色家电",
     "close": 23.03,
     "pe": 12.46,
     "pb": 1.74,
@@ -829,7 +829,7 @@
    {
     "symbol": "000921",
     "name": "海信家电",
-    "industry": "",
+    "industry": "白色家电",
     "close": 25.84,
     "pe": 16.08,
     "pb": 2.04,
@@ -873,7 +873,7 @@
    {
     "symbol": "601601",
     "name": "中国太保",
-    "industry": "",
+    "industry": "保险",
     "close": 30.9,
     "pe": 6.72,
     "pb": 0.9,
@@ -917,7 +917,7 @@
    {
     "symbol": "601336",
     "name": "新华保险",
-    "industry": "",
+    "industry": "保险",
     "close": 51.66,
     "pe": 6.27,
     "pb": 1.27,
@@ -1184,7 +1184,7 @@
    {
     "symbol": "605088",
     "name": "冠盛股份",
-    "industry": "",
+    "industry": "汽车零部件",
     "close": 18.05,
     "pe": 16.32,
     "pb": 1.25,
@@ -1315,7 +1315,7 @@
    }
   ],
   "pending_div": [],
-  "candidates": 1347
+  "candidates": 1356
  },
  "rows": [
   {
@@ -1333,8 +1333,7 @@
    "spread": 4.48,
    "sustainable_yield": 4.81,
    "yield_basis": "median_3y",
-   "coverage_ocf": null,
-   "coverage_fcf": null,
+   "coverage_ocf": 2.29,
    "div_growth_cagr": 4.35,
    "div_growth_basis": "div_cagr_3y",
    "np_growth_cagr": -0.39,
@@ -1378,7 +1377,7 @@
     "股息≥5%": true
    },
    "gate_fail_cnt": 0,
-   "score_total": 64.0,
+   "score_total": 70.0,
    "score_detail": {
     "detail": {
      "股息": 12,
@@ -1390,7 +1389,8 @@
      "央企国企": 0,
      "行业": 0,
      "买点": 2,
-     "盈利成长": 0
+     "盈利成长": 0,
+     "分红覆盖稳定性": 6
     },
     "deductions": [
      [
@@ -1398,7 +1398,7 @@
       -4
      ]
     ],
-    "total": 64,
+    "total": 70,
     "bonus_max": 103
    },
    "pool": "攒股池",
@@ -1423,8 +1423,7 @@
    "spread": 4.64,
    "sustainable_yield": 5.96,
    "yield_basis": "median_3y",
-   "coverage_ocf": null,
-   "coverage_fcf": null,
+   "coverage_ocf": 4.53,
    "div_growth_cagr": 3.12,
    "div_growth_basis": "div_cagr_3y",
    "np_growth_cagr": 2.61,
@@ -1468,7 +1467,7 @@
     "股息≥5%": true
    },
    "gate_fail_cnt": 0,
-   "score_total": 61.0,
+   "score_total": 67.0,
    "score_detail": {
     "detail": {
      "股息": 12,
@@ -1480,7 +1479,8 @@
      "央企国企": 0,
      "行业": 3,
      "买点": 0,
-     "盈利成长": 0
+     "盈利成长": 0,
+     "分红覆盖稳定性": 6
     },
     "deductions": [
      [
@@ -1488,7 +1488,7 @@
       -4
      ]
     ],
-    "total": 61,
+    "total": 67,
     "bonus_max": 103
    },
    "pool": "攒股池",
@@ -1513,8 +1513,7 @@
    "spread": 2.78,
    "sustainable_yield": 4.59,
    "yield_basis": "median_3y",
-   "coverage_ocf": null,
-   "coverage_fcf": null,
+   "coverage_ocf": 3.45,
    "div_growth_cagr": 4.55,
    "div_growth_basis": "div_cagr_3y",
    "np_growth_cagr": -8.52,
@@ -1556,7 +1555,7 @@
     "股息≥5%": false
    },
    "gate_fail_cnt": 1,
-   "score_total": 55.0,
+   "score_total": 61.0,
    "score_detail": {
     "detail": {
      "股息": 6,
@@ -1568,7 +1567,8 @@
      "央企国企": 0,
      "行业": 0,
      "买点": 2,
-     "盈利成长": 8
+     "盈利成长": 8,
+     "分红覆盖稳定性": 6
     },
     "deductions": [
      [
@@ -1576,7 +1576,7 @@
       -6
      ]
     ],
-    "total": 55,
+    "total": 61,
     "bonus_max": 103
    },
    "pool": "差一点·等达标",
@@ -1601,8 +1601,7 @@
    "spread": 4.78,
    "sustainable_yield": 4.2,
    "yield_basis": "median_3y",
-   "coverage_ocf": null,
-   "coverage_fcf": null,
+   "coverage_ocf": 2.65,
    "div_growth_cagr": 30.22,
    "div_growth_basis": "div_cagr_3y",
    "np_growth_cagr": 6.41,
@@ -1646,7 +1645,7 @@
     "股息≥5%": true
    },
    "gate_fail_cnt": 1,
-   "score_total": 51.0,
+   "score_total": 57.0,
    "score_detail": {
     "detail": {
      "股息": 12,
@@ -1658,7 +1657,8 @@
      "央企国企": 0,
      "行业": 0,
      "买点": 3,
-     "盈利成长": 0
+     "盈利成长": 0,
+     "分红覆盖稳定性": 6
     },
     "deductions": [
      [
@@ -1666,7 +1666,7 @@
       -4
      ]
     ],
-    "total": 51,
+    "total": 57,
     "bonus_max": 103
    },
    "pool": "差一点·等达标",
@@ -1691,8 +1691,7 @@
    "spread": 0.84,
    "sustainable_yield": 4.57,
    "yield_basis": "median_3y",
-   "coverage_ocf": null,
-   "coverage_fcf": null,
+   "coverage_ocf": 8.06,
    "div_growth_cagr": -19.13,
    "div_growth_basis": "div_cagr_3y",
    "np_growth_cagr": 2.93,
@@ -1736,7 +1735,7 @@
     "股息≥5%": false
    },
    "gate_fail_cnt": 1,
-   "score_total": 44.5,
+   "score_total": 50.5,
    "score_detail": {
     "detail": {
      "股息": 0,
@@ -1748,7 +1747,8 @@
      "央企国企": 0,
      "行业": 3,
      "买点": 0,
-     "盈利成长": 2.5
+     "盈利成长": 2.5,
+     "分红覆盖稳定性": 6
     },
     "deductions": [
      [
@@ -1756,13 +1756,198 @@
       -10
      ]
     ],
-    "total": 44.5,
+    "total": 50.5,
     "bonus_max": 103
    },
    "pool": "差一点·等达标",
    "truncated": false,
    "rank_in_group": 2,
    "rank_basis": "银行",
+   "position_advice": "--",
+   "alert": []
+  },
+  {
+   "symbol": "601009",
+   "name": "南京银行",
+   "industry": "银行",
+   "industry_unknown": false,
+   "possible_bank_insurance": false,
+   "data_date": "2026-12-21",
+   "close": 13.04,
+   "pb": 0.83,
+   "pe": 6.93,
+   "turnover": 0.33,
+   "dividend_yield": 2.54,
+   "spread": 1.0,
+   "sustainable_yield": 4.06,
+   "yield_basis": "median_3y",
+   "coverage_ocf": 3.33,
+   "div_growth_cagr": -14.86,
+   "div_growth_basis": "div_cagr_3y",
+   "np_growth_cagr": 6.22,
+   "np_growth_basis": "deduct_non_recurring",
+   "np_growth_note": null,
+   "ocf_to_np_3y": 7.65,
+   "bonus_max_group": 103,
+   "np_ocf_basis": "na_bank_insurance",
+   "fcf_cover_basis": "na_bank_insurance",
+   "coverage_basis": null,
+   "pb_bonus_blocked_reason": null,
+   "revenue_cagr_3y": 7.58,
+   "revenue_decline_flag": false,
+   "revenue_basis": null,
+   "ocf_cover_div_3y": null,
+   "ocf_cover_basis": "na_bank_insurance",
+   "growth_quality_flag": null,
+   "np_revenue_consistency": "ok",
+   "div_anomaly": false,
+   "ocf_to_np": 7.65,
+   "price_position": 95.17,
+   "roe_3y": 12.71,
+   "debt_ratio": 93.25,
+   "div_yoy": -37.41,
+   "np_yoy": 8.03,
+   "payout_ratio": 29.75,
+   "pb_percentile": 0.7591,
+   "div_gap_count": 0,
+   "no_recent_dividend": false,
+   "cont_div_years": 12,
+   "cont_div_single_source": false,
+   "fake_high_yield": false,
+   "cashflow_bad": false,
+   "tags": [
+    "红减"
+   ],
+   "gates": {
+    "PB≤1": true,
+    "PE≤15": true,
+    "换手≤1%": true,
+    "股息≥5%": false
+   },
+   "gate_fail_cnt": 1,
+   "score_total": 47.0,
+   "score_detail": {
+    "detail": {
+     "股息": 0,
+     "连续分红": 6,
+     "分红增长": 0,
+     "ROE三年": 8,
+     "净现比": 25,
+     "PB": 4,
+     "央企国企": 0,
+     "行业": 3,
+     "买点": 0,
+     "盈利成长": 5,
+     "分红覆盖稳定性": 6
+    },
+    "deductions": [
+     [
+      "减息",
+      -10
+     ]
+    ],
+    "total": 47,
+    "bonus_max": 103
+   },
+   "pool": "差一点·等达标",
+   "truncated": false,
+   "rank_in_group": 3,
+   "rank_basis": "银行",
+   "position_advice": "--",
+   "alert": []
+  },
+  {
+   "symbol": "601318",
+   "name": "中国平安",
+   "industry": "保险",
+   "industry_unknown": false,
+   "possible_bank_insurance": false,
+   "data_date": "2026-12-21",
+   "close": 54.3,
+   "pb": 0.94,
+   "pe": 9.98,
+   "turnover": 0.38,
+   "dividend_yield": 1.8,
+   "spread": 0.26,
+   "sustainable_yield": 4.7,
+   "yield_basis": "median_3y",
+   "coverage_ocf": 5.12,
+   "div_growth_cagr": -26.12,
+   "div_growth_basis": "div_cagr_3y",
+   "np_growth_cagr": 19.54,
+   "np_growth_basis": "deduct_non_recurring",
+   "np_growth_note": null,
+   "ocf_to_np_3y": null,
+   "bonus_max_group": 103,
+   "np_ocf_basis": "na_insurance",
+   "fcf_cover_basis": "na_insurance",
+   "coverage_basis": null,
+   "pb_bonus_blocked_reason": null,
+   "revenue_cagr_3y": null,
+   "revenue_decline_flag": false,
+   "revenue_basis": null,
+   "ocf_cover_div_3y": null,
+   "ocf_cover_basis": "na_bank_insurance",
+   "growth_quality_flag": null,
+   "np_revenue_consistency": null,
+   "div_anomaly": false,
+   "ocf_to_np": 4.16,
+   "price_position": 69.19,
+   "roe_3y": 12.5,
+   "debt_ratio": 89.8,
+   "div_yoy": -63.7,
+   "np_yoy": -27.26,
+   "payout_ratio": 48.73,
+   "pb_percentile": 0.3435,
+   "div_gap_count": 0,
+   "no_recent_dividend": false,
+   "cont_div_years": 21,
+   "cont_div_single_source": false,
+   "fake_high_yield": false,
+   "cashflow_bad": false,
+   "tags": [
+    "红减",
+    "红降"
+   ],
+   "gates": {
+    "PB≤1": true,
+    "PE≤15": true,
+    "换手≤1%": true,
+    "股息≥5%": false
+   },
+   "gate_fail_cnt": 1,
+   "score_total": 44.0,
+   "score_detail": {
+    "detail": {
+     "股息": 0,
+     "连续分红": 12,
+     "分红增长": 0,
+     "ROE三年": 8,
+     "净现比": 25,
+     "PB": 4,
+     "央企国企": 0,
+     "行业": 3,
+     "买点": 0,
+     "盈利成长": 0,
+     "分红覆盖稳定性": 6
+    },
+    "deductions": [
+     [
+      "减息",
+      -10
+     ],
+     [
+      "盈降",
+      -4
+     ]
+    ],
+    "total": 44,
+    "bonus_max": 103
+   },
+   "pool": "差一点·等达标",
+   "truncated": false,
+   "rank_in_group": 1,
+   "rank_basis": "保险",
    "position_advice": "--",
    "alert": []
   },
@@ -1781,8 +1966,7 @@
    "spread": 0.77,
    "sustainable_yield": 4.22,
    "yield_basis": "median_3y",
-   "coverage_ocf": null,
-   "coverage_fcf": null,
+   "coverage_ocf": -5.05,
    "div_growth_cagr": -18.3,
    "div_growth_basis": "div_cagr_3y",
    "np_growth_cagr": 9.91,
@@ -1851,40 +2035,39 @@
    },
    "pool": "差一点·等达标",
    "truncated": false,
-   "rank_in_group": 3,
+   "rank_in_group": 4,
    "rank_basis": "银行",
    "position_advice": "--",
    "alert": []
   },
   {
-   "symbol": "601009",
-   "name": "南京银行",
+   "symbol": "601166",
+   "name": "兴业银行",
    "industry": "银行",
    "industry_unknown": false,
    "possible_bank_insurance": false,
    "data_date": "2026-12-21",
-   "close": 13.04,
-   "pb": 0.83,
-   "pe": 6.93,
-   "turnover": 0.33,
-   "dividend_yield": 2.54,
-   "spread": 1.0,
-   "sustainable_yield": 4.06,
+   "close": 19.77,
+   "pb": 0.49,
+   "pe": 5.57,
+   "turnover": 0.28,
+   "dividend_yield": 5.39,
+   "spread": 3.85,
+   "sustainable_yield": 5.36,
    "yield_basis": "median_3y",
-   "coverage_ocf": null,
-   "coverage_fcf": null,
-   "div_growth_cagr": -14.86,
+   "coverage_ocf": 7.99,
+   "div_growth_cagr": -3.55,
    "div_growth_basis": "div_cagr_3y",
-   "np_growth_cagr": 6.22,
+   "np_growth_cagr": -5.39,
    "np_growth_basis": "deduct_non_recurring",
    "np_growth_note": null,
-   "ocf_to_np_3y": 7.65,
+   "ocf_to_np_3y": -0.18,
    "bonus_max_group": 103,
    "np_ocf_basis": "na_bank_insurance",
    "fcf_cover_basis": "na_bank_insurance",
    "coverage_basis": null,
    "pb_bonus_blocked_reason": null,
-   "revenue_cagr_3y": 7.58,
+   "revenue_cagr_3y": -1.47,
    "revenue_decline_flag": false,
    "revenue_basis": null,
    "ocf_cover_div_3y": null,
@@ -1892,57 +2075,154 @@
    "growth_quality_flag": null,
    "np_revenue_consistency": "ok",
    "div_anomaly": false,
-   "ocf_to_np": 7.65,
-   "price_position": 95.17,
-   "roe_3y": 12.71,
-   "debt_ratio": 93.25,
-   "div_yoy": -37.41,
-   "np_yoy": 8.03,
-   "payout_ratio": 29.75,
-   "pb_percentile": 0.7591,
+   "ocf_to_np": -0.18,
+   "price_position": 74.84,
+   "roe_3y": 9.89,
+   "debt_ratio": 91.34,
+   "div_yoy": 0.57,
+   "np_yoy": -3.79,
+   "payout_ratio": 81.64,
+   "pb_percentile": 0.3518,
    "div_gap_count": 0,
    "no_recent_dividend": false,
-   "cont_div_years": 12,
+   "cont_div_years": 20,
    "cont_div_single_source": false,
    "fake_high_yield": false,
-   "cashflow_bad": false,
+   "cashflow_bad": true,
    "tags": [
-    "红减"
+    "红降",
+    "现金流恶化"
    ],
    "gates": {
     "PB≤1": true,
     "PE≤15": true,
     "换手≤1%": true,
-    "股息≥5%": false
+    "股息≥5%": true
    },
-   "gate_fail_cnt": 1,
-   "score_total": 41.0,
+   "gate_fail_cnt": 0,
+   "score_total": 39.0,
    "score_detail": {
     "detail": {
-     "股息": 0,
-     "连续分红": 6,
-     "分红增长": 0,
-     "ROE三年": 8,
-     "净现比": 25,
-     "PB": 4,
+     "股息": 9,
+     "连续分红": 12,
+     "分红增长": 3,
+     "ROE三年": 2,
+     "净现比": 0,
+     "PB": 8,
      "央企国企": 0,
      "行业": 3,
      "买点": 0,
-     "盈利成长": 5
+     "盈利成长": 0,
+     "分红覆盖稳定性": 6
+    },
+    "deductions": [
+     [
+      "盈降",
+      -4
+     ]
+    ],
+    "total": 39,
+    "bonus_max": 103
+   },
+   "pool": "攒股池",
+   "truncated": false,
+   "rank_in_group": 5,
+   "rank_basis": "银行",
+   "position_advice": "持有观察",
+   "alert": []
+  },
+  {
+   "symbol": "601006",
+   "name": "大秦铁路",
+   "industry": "公路铁路运输",
+   "industry_unknown": false,
+   "possible_bank_insurance": false,
+   "data_date": "2026-12-21",
+   "close": 4.74,
+   "pb": 0.57,
+   "pe": 17.03,
+   "turnover": 0.37,
+   "dividend_yield": 1.69,
+   "spread": 0.15,
+   "sustainable_yield": 4.68,
+   "yield_basis": "median_3y",
+   "coverage_ocf": 1.07,
+   "div_growth_cagr": -40.59,
+   "div_growth_basis": "div_cagr_3y",
+   "np_growth_cagr": -19.25,
+   "np_growth_basis": "deduct_non_recurring",
+   "np_growth_note": null,
+   "ocf_to_np_3y": 1.51,
+   "bonus_max_group": 103,
+   "np_ocf_basis": null,
+   "fcf_cover_basis": null,
+   "coverage_basis": null,
+   "pb_bonus_blocked_reason": "ROE低于阈值或缺失",
+   "revenue_cagr_3y": 0.82,
+   "revenue_decline_flag": false,
+   "revenue_basis": null,
+   "ocf_cover_div_3y": true,
+   "ocf_cover_basis": null,
+   "growth_quality_flag": null,
+   "np_revenue_consistency": "ok",
+   "div_anomaly": false,
+   "ocf_to_np": 1.51,
+   "price_position": 33.65,
+   "roe_3y": 6.28,
+   "debt_ratio": 16.23,
+   "div_yoy": -63.88,
+   "np_yoy": -6.42,
+   "payout_ratio": 5.11,
+   "pb_percentile": 0.0315,
+   "div_gap_count": 0,
+   "no_recent_dividend": false,
+   "cont_div_years": 21,
+   "cont_div_single_source": false,
+   "fake_high_yield": false,
+   "cashflow_bad": false,
+   "tags": [
+    "红减",
+    "红降"
+   ],
+   "gates": {
+    "PB≤1": true,
+    "PE≤15": false,
+    "换手≤1%": true,
+    "股息≥5%": false
+   },
+   "gate_fail_cnt": 2,
+   "score_total": 39.0,
+   "score_detail": {
+    "detail": {
+     "股息": 0,
+     "连续分红": 12,
+     "分红增长": 0,
+     "ROE三年": 2,
+     "净现比": 25,
+     "PB": 6,
+     "央企国企": 0,
+     "行业": 0,
+     "买点": 2,
+     "盈利成长": 0,
+     "分红覆盖稳定性": 6
     },
     "deductions": [
      [
       "减息",
       -10
+     ],
+     [
+      "盈降",
+      -4
      ]
     ],
-    "total": 41,
+    "total": 39,
     "bonus_max": 103
    },
-   "pool": "差一点·等达标",
+   "pool": "未入池",
    "truncated": false,
    "rank_in_group": 4,
-   "rank_basis": "银行",
+   "rank_basis": "其他",
    "position_advice": "--",
    "alert": []
   },
@@ -1961,8 +2241,7 @@
    "spread": 1.82,
    "sustainable_yield": 5.38,
    "yield_basis": "median_3y",
-   "coverage_ocf": null,
-   "coverage_fcf": null,
+   "coverage_ocf": -5.78,
    "div_growth_cagr": -18.25,
    "div_growth_basis": "div_cagr_3y",
    "np_growth_cagr": -4.12,
@@ -2036,40 +2315,39 @@
    },
    "pool": "差一点·等达标",
    "truncated": false,
-   "rank_in_group": 5,
+   "rank_in_group": 6,
    "rank_basis": "银行",
    "position_advice": "--",
    "alert": []
   },
   {
-   "symbol": "601166",
-   "name": "兴业银行",
-   "industry": "银行",
+   "symbol": "601336",
+   "name": "新华保险",
+   "industry": "保险",
    "industry_unknown": false,
    "possible_bank_insurance": false,
    "data_date": "2026-12-21",
-   "close": 19.77,
-   "pb": 0.49,
-   "pe": 5.57,
-   "turnover": 0.28,
-   "dividend_yield": 5.39,
-   "spread": 3.85,
-   "sustainable_yield": 5.36,
+   "close": 51.66,
+   "pb": 1.27,
+   "pe": 6.27,
+   "turnover": 0.33,
+   "dividend_yield": 1.41,
+   "spread": -0.13,
+   "sustainable_yield": 4.9,
    "yield_basis": "median_3y",
-   "coverage_ocf": null,
-   "coverage_fcf": null,
-   "div_growth_cagr": -3.55,
+   "coverage_ocf": 18.77,
+   "div_growth_cagr": -4.95,
    "div_growth_basis": "div_cagr_3y",
-   "np_growth_cagr": -5.39,
+   "np_growth_cagr": 51.33,
    "np_growth_basis": "deduct_non_recurring",
    "np_growth_note": null,
-   "ocf_to_np_3y": -0.18,
+   "ocf_to_np_3y": 2.46,
    "bonus_max_group": 103,
-   "np_ocf_basis": "na_bank_insurance",
-   "fcf_cover_basis": "na_bank_insurance",
+   "np_ocf_basis": "na_insurance",
+   "fcf_cover_basis": "na_insurance",
    "coverage_basis": null,
    "pb_bonus_blocked_reason": null,
-   "revenue_cagr_3y": -1.47,
+   "revenue_cagr_3y": 13.44,
    "revenue_decline_flag": false,
    "revenue_basis": null,
    "ocf_cover_div_3y": null,
@@ -2077,108 +2355,17 @@
    "growth_quality_flag": null,
    "np_revenue_consistency": "ok",
    "div_anomaly": false,
-   "ocf_to_np": -0.18,
-   "price_position": 74.84,
-   "roe_3y": 9.89,
-   "debt_ratio": 91.34,
-   "div_yoy": 0.57,
-   "np_yoy": -3.79,
-   "payout_ratio": 81.64,
-   "pb_percentile": 0.3518,
+   "ocf_to_np": 2.46,
+   "price_position": 50.36,
+   "roe_3y": 22.84,
+   "debt_ratio": 93.11,
+   "div_yoy": -73.26,
+   "np_yoy": -32.18,
+   "payout_ratio": 7.35,
+   "pb_percentile": 0.582,
    "div_gap_count": 0,
    "no_recent_dividend": false,
-   "cont_div_years": 20,
-   "cont_div_single_source": false,
-   "fake_high_yield": false,
-   "cashflow_bad": true,
-   "tags": [
-    "红降",
-    "现金流恶化"
-   ],
-   "gates": {
-    "PB≤1": true,
-    "PE≤15": true,
-    "换手≤1%": true,
-    "股息≥5%": true
-   },
-   "gate_fail_cnt": 0,
-   "score_total": 33.0,
-   "score_detail": {
-    "detail": {
-     "股息": 9,
-     "连续分红": 12,
-     "分红增长": 3,
-     "ROE三年": 2,
-     "净现比": 0,
-     "PB": 8,
-     "央企国企": 0,
-     "行业": 3,
-     "买点": 0,
-     "盈利成长": 0
-    },
-    "deductions": [
-     [
-      "盈降",
-      -4
-     ]
-    ],
-    "total": 33,
-    "bonus_max": 103
-   },
-   "pool": "攒股池",
-   "truncated": false,
-   "rank_in_group": 6,
-   "rank_basis": "银行",
-   "position_advice": "持有观察",
-   "alert": []
-  },
-  {
-   "symbol": "601006",
-   "name": "大秦铁路",
-   "industry": "公路铁路运输",
-   "industry_unknown": false,
-   "possible_bank_insurance": false,
-   "data_date": "2026-12-21",
-   "close": 4.74,
-   "pb": 0.57,
-   "pe": 17.03,
-   "turnover": 0.37,
-   "dividend_yield": 1.69,
-   "spread": 0.15,
-   "sustainable_yield": 4.68,
-   "yield_basis": "median_3y",
-   "coverage_ocf": null,
-   "coverage_fcf": null,
-   "div_growth_cagr": -40.59,
-   "div_growth_basis": "div_cagr_3y",
-   "np_growth_cagr": -19.25,
-   "np_growth_basis": "deduct_non_recurring",
-   "np_growth_note": null,
-   "ocf_to_np_3y": 1.51,
-   "bonus_max_group": 103,
-   "np_ocf_basis": null,
-   "fcf_cover_basis": null,
-   "coverage_basis": null,
-   "pb_bonus_blocked_reason": "ROE低于阈值或缺失",
-   "revenue_cagr_3y": 0.82,
-   "revenue_decline_flag": false,
-   "revenue_basis": null,
-   "ocf_cover_div_3y": true,
-   "ocf_cover_basis": null,
-   "growth_quality_flag": null,
-   "np_revenue_consistency": "ok",
-   "div_anomaly": false,
-   "ocf_to_np": 1.51,
-   "price_position": 33.65,
-   "roe_3y": 6.28,
-   "debt_ratio": 16.23,
-   "div_yoy": -63.88,
-   "np_yoy": -6.42,
-   "payout_ratio": 5.11,
-   "pb_percentile": 0.0315,
-   "div_gap_count": 0,
-   "no_recent_dividend": false,
-   "cont_div_years": 21,
+   "cont_div_years": 14,
    "cont_div_single_source": false,
    "fake_high_yield": false,
    "cashflow_bad": false,
@@ -2187,25 +2374,26 @@
     "红降"
    ],
    "gates": {
-    "PB≤1": true,
-    "PE≤15": false,
+    "PB≤1": false,
+    "PE≤15": true,
     "换手≤1%": true,
     "股息≥5%": false
    },
    "gate_fail_cnt": 2,
-   "score_total": 33.0,
+   "score_total": 37.0,
    "score_detail": {
     "detail": {
      "股息": 0,
-     "连续分红": 12,
+     "连续分红": 6,
      "分红增长": 0,
-     "ROE三年": 2,
+     "ROE三年": 10,
      "净现比": 25,
-     "PB": 6,
+     "PB": 1,
      "央企国企": 0,
-     "行业": 0,
-     "买点": 2,
-     "盈利成长": 0
+     "行业": 3,
+     "买点": 0,
+     "盈利成长": 0,
+     "分红覆盖稳定性": 6
     },
     "deductions": [
      [
@@ -2217,113 +2405,13 @@
       -4
      ]
     ],
-    "total": 33,
+    "total": 37,
     "bonus_max": 103
    },
    "pool": "未入池",
    "truncated": false,
-   "rank_in_group": 4,
-   "rank_basis": "其他",
-   "position_advice": "--",
-   "alert": []
-  },
-  {
-   "symbol": "601318",
-   "name": "中国平安",
-   "industry": "",
-   "industry_unknown": true,
-   "possible_bank_insurance": false,
-   "data_date": "2026-12-21",
-   "close": 54.3,
-   "pb": 0.94,
-   "pe": 9.98,
-   "turnover": 0.38,
-   "dividend_yield": 1.8,
-   "spread": 0.26,
-   "sustainable_yield": 4.7,
-   "yield_basis": "median_3y",
-   "coverage_ocf": null,
-   "coverage_fcf": null,
-   "div_growth_cagr": -26.12,
-   "div_growth_basis": "div_cagr_3y",
-   "np_growth_cagr": 19.54,
-   "np_growth_basis": "deduct_non_recurring",
-   "np_growth_note": null,
-   "ocf_to_np_3y": null,
-   "bonus_max_group": 103,
-   "np_ocf_basis": null,
-   "fcf_cover_basis": null,
-   "coverage_basis": null,
-   "pb_bonus_blocked_reason": null,
-   "revenue_cagr_3y": null,
-   "revenue_decline_flag": false,
-   "revenue_basis": null,
-   "ocf_cover_div_3y": true,
-   "ocf_cover_basis": null,
-   "growth_quality_flag": null,
-   "np_revenue_consistency": null,
-   "div_anomaly": false,
-   "ocf_to_np": 4.16,
-   "price_position": 69.19,
-   "roe_3y": 12.5,
-   "debt_ratio": 89.8,
-   "div_yoy": -63.7,
-   "np_yoy": -27.26,
-   "payout_ratio": 48.73,
-   "pb_percentile": 0.3435,
-   "div_gap_count": 0,
-   "no_recent_dividend": false,
-   "cont_div_years": 21,
-   "cont_div_single_source": false,
-   "fake_high_yield": false,
-   "cashflow_bad": false,
-   "tags": [
-    "红减",
-    "橙杠",
-    "红降"
-   ],
-   "gates": {
-    "PB≤1": true,
-    "PE≤15": true,
-    "换手≤1%": true,
-    "股息≥5%": false
-   },
-   "gate_fail_cnt": 1,
-   "score_total": 31.0,
-   "score_detail": {
-    "detail": {
-     "股息": 0,
-     "连续分红": 12,
-     "分红增长": 0,
-     "ROE三年": 8,
-     "净现比": 25,
-     "PB": 4,
-     "央企国企": 0,
-     "行业": 0,
-     "买点": 0,
-     "盈利成长": 0
-    },
-    "deductions": [
-     [
-      "减息",
-      -10
-     ],
-     [
-      "杠杆高",
-      -4
-     ],
-     [
-      "盈降",
-      -4
-     ]
-    ],
-    "total": 31,
-    "bonus_max": 103
-   },
-   "pool": "差一点·等达标",
-   "truncated": false,
-   "rank_in_group": 11,
-   "rank_basis": "overall_fallback",
+   "rank_in_group": 2,
+   "rank_basis": "保险",
    "position_advice": "--",
    "alert": []
   },
@@ -2342,8 +2430,7 @@
    "spread": 2.99,
    "sustainable_yield": 4.12,
    "yield_basis": "median_3y",
-   "coverage_ocf": null,
-   "coverage_fcf": null,
+   "coverage_ocf": 1.39,
    "div_growth_cagr": 3.23,
    "div_growth_basis": "div_cagr_3y",
    "np_growth_cagr": -14.21,
@@ -2387,7 +2474,7 @@
     "股息≥5%": false
    },
    "gate_fail_cnt": 1,
-   "score_total": 30.0,
+   "score_total": 36.0,
    "score_detail": {
     "detail": {
      "股息": 6,
@@ -2399,111 +2486,17 @@
      "央企国企": 0,
      "行业": 0,
      "买点": 3,
-     "盈利成长": 5
+     "盈利成长": 5,
+     "分红覆盖稳定性": 6
     },
     "deductions": [],
-    "total": 30,
+    "total": 36,
     "bonus_max": 103
    },
    "pool": "差一点·等达标",
    "truncated": false,
    "rank_in_group": 5,
    "rank_basis": "其他",
-   "position_advice": "--",
-   "alert": []
-  },
-  {
-   "symbol": "601336",
-   "name": "新华保险",
-   "industry": "",
-   "industry_unknown": true,
-   "possible_bank_insurance": true,
-   "data_date": "2026-12-21",
-   "close": 51.66,
-   "pb": 1.27,
-   "pe": 6.27,
-   "turnover": 0.33,
-   "dividend_yield": 1.41,
-   "spread": -0.13,
-   "sustainable_yield": 4.9,
-   "yield_basis": "median_3y",
-   "coverage_ocf": null,
-   "coverage_fcf": null,
-   "div_growth_cagr": -4.95,
-   "div_growth_basis": "div_cagr_3y",
-   "np_growth_cagr": 51.33,
-   "np_growth_basis": "deduct_non_recurring",
-   "np_growth_note": null,
-   "ocf_to_np_3y": 2.46,
-   "bonus_max_group": 103,
-   "np_ocf_basis": "na_bank_insurance",
-   "fcf_cover_basis": "na_bank_insurance",
-   "coverage_basis": null,
-   "pb_bonus_blocked_reason": null,
-   "revenue_cagr_3y": 13.44,
-   "revenue_decline_flag": false,
-   "revenue_basis": null,
-   "ocf_cover_div_3y": null,
-   "ocf_cover_basis": "na_bank_insurance",
-   "growth_quality_flag": null,
-   "np_revenue_consistency": "ok",
-   "div_anomaly": false,
-   "ocf_to_np": 2.46,
-   "price_position": 50.36,
-   "roe_3y": 22.84,
-   "debt_ratio": 93.11,
-   "div_yoy": -73.26,
-   "np_yoy": -32.18,
-   "payout_ratio": 7.35,
-   "pb_percentile": 0.582,
-   "div_gap_count": 0,
-   "no_recent_dividend": false,
-   "cont_div_years": 14,
-   "cont_div_single_source": false,
-   "fake_high_yield": false,
-   "cashflow_bad": false,
-   "tags": [
-    "红减",
-    "红降"
-   ],
-   "gates": {
-    "PB≤1": false,
-    "PE≤15": true,
-    "换手≤1%": true,
-    "股息≥5%": false
-   },
-   "gate_fail_cnt": 2,
-   "score_total": 28.0,
-   "score_detail": {
-    "detail": {
-     "股息": 0,
-     "连续分红": 6,
-     "分红增长": 0,
-     "ROE三年": 10,
-     "净现比": 25,
-     "PB": 1,
-     "央企国企": 0,
-     "行业": 0,
-     "买点": 0,
-     "盈利成长": 0
-    },
-    "deductions": [
-     [
-      "减息",
-      -10
-     ],
-     [
-      "盈降",
-      -4
-     ]
-    ],
-    "total": 28,
-    "bonus_max": 103
-   },
-   "pool": "未入池",
-   "truncated": false,
-   "rank_in_group": 13,
-   "rank_basis": "overall_fallback",
    "position_advice": "--",
    "alert": []
   },
@@ -2522,8 +2515,7 @@
    "spread": 2.59,
    "sustainable_yield": 4.55,
    "yield_basis": "median_3y",
-   "coverage_ocf": null,
-   "coverage_fcf": null,
+   "coverage_ocf": 3.17,
    "div_growth_cagr": 3.57,
    "div_growth_basis": "div_cagr_3y",
    "np_growth_cagr": -0.15,
@@ -2569,7 +2561,7 @@
     "股息≥5%": false
    },
    "gate_fail_cnt": 2,
-   "score_total": 27.0,
+   "score_total": 33.0,
    "score_detail": {
     "detail": {
      "股息": 6,
@@ -2581,7 +2573,8 @@
      "央企国企": 0,
      "行业": 0,
      "买点": 3,
-     "盈利成长": 0
+     "盈利成长": 0,
+     "分红覆盖稳定性": 6
     },
     "deductions": [
      [
@@ -2593,7 +2586,7 @@
       -6
      ]
     ],
-    "total": 27,
+    "total": 33,
     "bonus_max": 103
    },
    "pool": "未入池",
@@ -2618,8 +2611,7 @@
    "spread": 0.59,
    "sustainable_yield": 4.56,
    "yield_basis": "median_3y",
-   "coverage_ocf": null,
-   "coverage_fcf": null,
+   "coverage_ocf": 5.81,
    "div_growth_cagr": -25.94,
    "div_growth_basis": "div_cagr_3y",
    "np_growth_cagr": -6.63,
@@ -2664,7 +2656,7 @@
     "股息≥5%": false
    },
    "gate_fail_cnt": 1,
-   "score_total": 26.0,
+   "score_total": 32.0,
    "score_detail": {
     "detail": {
      "股息": 0,
@@ -2676,7 +2668,8 @@
      "央企国企": 0,
      "行业": 3,
      "买点": 0,
-     "盈利成长": 5
+     "盈利成长": 5,
+     "分红覆盖稳定性": 6
     },
     "deductions": [
      [
@@ -2684,7 +2677,7 @@
       -10
      ]
     ],
-    "total": 26,
+    "total": 32,
     "bonus_max": 103
    },
    "pool": "差一点·等达标",
@@ -2697,8 +2690,8 @@
   {
    "symbol": "603368",
    "name": "柳药集团",
-   "industry": "医药商业",
-   "industry_unknown": false,
+   "industry": "",
+   "industry_unknown": true,
    "possible_bank_insurance": false,
    "data_date": "2026-12-21",
    "close": 15.73,
@@ -2709,8 +2702,7 @@
    "spread": 2.78,
    "sustainable_yield": 4.32,
    "yield_basis": "median_3y",
-   "coverage_ocf": null,
-   "coverage_fcf": null,
+   "coverage_ocf": 2.03,
    "div_growth_cagr": 10.21,
    "div_growth_basis": "div_cagr_3y",
    "np_growth_cagr": 0.19,
@@ -2756,7 +2748,7 @@
     "股息≥5%": false
    },
    "gate_fail_cnt": 1,
-   "score_total": 21.0,
+   "score_total": 27.0,
    "score_detail": {
     "detail": {
      "股息": 6,
@@ -2768,7 +2760,8 @@
      "央企国企": 0,
      "行业": 0,
      "买点": 3,
-     "盈利成长": 0
+     "盈利成长": 0,
+     "分红覆盖稳定性": 6
     },
     "deductions": [
      [
@@ -2780,108 +2773,12 @@
       -6
      ]
     ],
-    "total": 21,
+    "total": 27,
     "bonus_max": 103
    },
    "pool": "差一点·等达标",
    "truncated": false,
-   "rank_in_group": 7,
-   "rank_basis": "其他",
-   "position_advice": "--",
-   "alert": []
-  },
-  {
-   "symbol": "000030",
-   "name": "富奥股份",
-   "industry": "",
-   "industry_unknown": true,
-   "possible_bank_insurance": false,
-   "data_date": "2026-12-22",
-   "close": 3.69,
-   "pb": 0.77,
-   "pe": 16.37,
-   "turnover": 0.94,
-   "dividend_yield": 4.07,
-   "spread": 2.53,
-   "sustainable_yield": 4.07,
-   "yield_basis": "median_3y",
-   "coverage_ocf": null,
-   "coverage_fcf": null,
-   "div_growth_cagr": -15.66,
-   "div_growth_basis": "div_cagr_3y",
-   "np_growth_cagr": 13.29,
-   "np_growth_basis": "deduct_non_recurring",
-   "np_growth_note": null,
-   "ocf_to_np_3y": -1.49,
-   "bonus_max_group": 103,
-   "np_ocf_basis": null,
-   "fcf_cover_basis": null,
-   "coverage_basis": null,
-   "pb_bonus_blocked_reason": "ROE低于阈值或缺失",
-   "revenue_cagr_3y": 11.47,
-   "revenue_decline_flag": false,
-   "revenue_basis": null,
-   "ocf_cover_div_3y": true,
-   "ocf_cover_basis": null,
-   "growth_quality_flag": null,
-   "np_revenue_consistency": "ok",
-   "div_anomaly": true,
-   "ocf_to_np": -1.49,
-   "price_position": 18.42,
-   "roe_3y": 8.44,
-   "debt_ratio": 46.46,
-   "div_yoy": 0.0,
-   "np_yoy": -71.59,
-   "payout_ratio": 155.66,
-   "pb_percentile": 0.0207,
-   "div_gap_count": 0,
-   "no_recent_dividend": false,
-   "cont_div_years": 13,
-   "cont_div_single_source": false,
-   "fake_high_yield": false,
-   "cashflow_bad": true,
-   "tags": [
-    "红降",
-    "现金流恶化",
-    "疑似特别分红"
-   ],
-   "gates": {
-    "PB≤1": true,
-    "PE≤15": false,
-    "换手≤1%": true,
-    "股息≥5%": false
-   },
-   "gate_fail_cnt": 2,
-   "score_total": 11.0,
-   "score_detail": {
-    "detail": {
-     "股息": 6,
-     "连续分红": 6,
-     "分红增长": 0,
-     "ROE三年": 2,
-     "净现比": 0,
-     "PB": 4,
-     "央企国企": 0,
-     "行业": 0,
-     "买点": 3,
-     "盈利成长": 0
-    },
-    "deductions": [
-     [
-      "盈降",
-      -4
-     ],
-     [
-      "零增长",
-      -6
-     ]
-    ],
-    "total": 11,
-    "bonus_max": 103
-   },
-   "pool": "未入池",
-   "truncated": false,
-   "rank_in_group": 17,
+   "rank_in_group": 16,
    "rank_basis": "overall_fallback",
    "position_advice": "--",
    "alert": []
@@ -2901,8 +2798,7 @@
    "spread": -0.18,
    "sustainable_yield": 6.8,
    "yield_basis": "median_3y",
-   "coverage_ocf": null,
-   "coverage_fcf": null,
+   "coverage_ocf": 1.43,
    "div_growth_cagr": -41.52,
    "div_growth_basis": "div_cagr_3y",
    "np_growth_cagr": -18.33,
@@ -2949,7 +2845,7 @@
     "股息≥5%": false
    },
    "gate_fail_cnt": 1,
-   "score_total": 7.0,
+   "score_total": 13.0,
    "score_detail": {
     "detail": {
      "股息": 0,
@@ -2961,7 +2857,8 @@
      "央企国企": 0,
      "行业": 2,
      "买点": 3,
-     "盈利成长": 0
+     "盈利成长": 0,
+     "分红覆盖稳定性": 6
     },
     "deductions": [
      [
@@ -2973,12 +2870,12 @@
       -4
      ]
     ],
-    "total": 7,
+    "total": 13,
     "bonus_max": 103
    },
    "pool": "差一点·等达标",
    "truncated": false,
-   "rank_in_group": 8,
+   "rank_in_group": 7,
    "rank_basis": "其他",
    "position_advice": "--",
    "alert": []
@@ -2986,8 +2883,8 @@
   {
    "symbol": "002091",
    "name": "江苏国泰",
-   "industry": "",
-   "industry_unknown": true,
+   "industry": "贸易",
+   "industry_unknown": false,
    "possible_bank_insurance": false,
    "data_date": "2026-12-21",
    "close": 7.62,
@@ -2998,8 +2895,7 @@
    "spread": 1.08,
    "sustainable_yield": 5.25,
    "yield_basis": "median_3y",
-   "coverage_ocf": null,
-   "coverage_fcf": null,
+   "coverage_ocf": 1.85,
    "div_growth_cagr": -12.64,
    "div_growth_basis": "div_cagr_3y",
    "np_growth_cagr": -15.52,
@@ -3046,7 +2942,7 @@
     "股息≥5%": false
    },
    "gate_fail_cnt": 1,
-   "score_total": 6.0,
+   "score_total": 12.0,
    "score_detail": {
     "detail": {
      "股息": 0,
@@ -3058,7 +2954,8 @@
      "央企国企": 0,
      "行业": 0,
      "买点": 2,
-     "盈利成长": 0
+     "盈利成长": 0,
+     "分红覆盖稳定性": 6
     },
     "deductions": [
      [
@@ -3070,13 +2967,13 @@
       -4
      ]
     ],
-    "total": 6,
+    "total": 12,
     "bonus_max": 103
    },
    "pool": "差一点·等达标",
    "truncated": false,
-   "rank_in_group": 19,
-   "rank_basis": "overall_fallback",
+   "rank_in_group": 8,
+   "rank_basis": "其他",
    "position_advice": "--",
    "alert": []
   },
@@ -3095,8 +2992,7 @@
    "spread": 1.92,
    "sustainable_yield": 5.77,
    "yield_basis": "median_3y",
-   "coverage_ocf": null,
-   "coverage_fcf": null,
+   "coverage_ocf": 0.23,
    "div_growth_cagr": -13.28,
    "div_growth_basis": "div_cagr_3y",
    "np_growth_cagr": 3.27,

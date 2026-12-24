@@ -18,7 +18,7 @@ def _gonghang():
     return Metrics(symbol="601398", name="工商银行", industry="银行", is_bank=True,
                    close=5.0, pb=0.6, dividend_yield=6.5, cont_div_years=12,
                    sustainable_yield=5.0, yield_basis="median_3y",
-                   coverage_ocf=1.2, coverage_fcf=0.8, roe_3y=11.5, div_yoy=8,
+                   coverage_ocf=1.2, roe_3y=11.5, div_yoy=8,
                    payout_ratio=30, pb_percentile=0.08, price_position=35, np_yoy=2)
 
 
@@ -60,7 +60,7 @@ def test_diversified_finance_not_exempt():
     m = Metrics(symbol="600000", name="多元金融", industry="多元化金融",
                 close=10.0, pb=0.8, dividend_yield=5.5, cont_div_years=12,
                 sustainable_yield=4.5, yield_basis="median_3y",
-                coverage_ocf=1.3, coverage_fcf=1.1, fcf_cover=1.2, ocf_to_np=1.5,
+                coverage_ocf=1.3, fcf_cover=1.2, ocf_to_np=1.5,
                 roe_3y=12.0, div_yoy=5, payout_ratio=50, np_yoy=3)
     assert m.is_bank is not True
     assert bonus_max(PARAMS, m=m) == 103
@@ -99,14 +99,14 @@ def test_bank_denominator_per_stock_two_scenarios():
     m_real = Metrics(symbol="000001", name="平安银行", industry="银行", is_bank=True,
                      close=5.0, pb=0.6, dividend_yield=6.5, cont_div_years=12,
                      sustainable_yield=5.0, yield_basis="median_3y",
-                     coverage_ocf=1.2, coverage_fcf=None, ocf_to_np=8.37,
+                     coverage_ocf=1.2, ocf_to_np=8.37,
                      roe_3y=11.5, div_yoy=8, payout_ratio=30, np_yoy=2)
     assert bonus_max(PARAMS, m=m_real) == 103
     # 场景2 净现比缺失 → 剔25 → 分母78
     m_cons = Metrics(symbol="601398", name="工商银行", industry="银行", is_bank=True,
                      close=5.0, pb=0.6, dividend_yield=6.5, cont_div_years=12,
                      sustainable_yield=5.0, yield_basis="median_3y",
-                     coverage_ocf=1.2, coverage_fcf=0.8, ocf_to_np=None,
+                     coverage_ocf=1.2, ocf_to_np=None,
                      roe_3y=11.5, div_yoy=8, payout_ratio=30, np_yoy=2)
     assert bonus_max(PARAMS, m=m_cons) == 78
 
@@ -138,19 +138,19 @@ def test_na_basis_field_missing_vs_bank():
     m_real = Metrics(symbol="000001", name="平安银行", industry="银行", is_bank=True,
                      close=5.0, pb=0.6, dividend_yield=6.5, cont_div_years=12,
                      sustainable_yield=5.0, yield_basis="median_3y",
-                     coverage_ocf=1.2, coverage_fcf=None, ocf_to_np=8.37,
+                     coverage_ocf=1.2, ocf_to_np=8.37,
                      roe_3y=11.5, div_yoy=8, payout_ratio=30, np_yoy=2)
     assert bonus_max(PARAMS, m=m_real) == 103
     m_missing = Metrics(symbol="B", name="某股", industry="", is_bank=False,
                         close=5.0, pb=0.6, dividend_yield=6.5, cont_div_years=12,
                         sustainable_yield=5.0, yield_basis="median_3y",
-                        coverage_ocf=1.2, coverage_fcf=None, ocf_to_np=8.37,
+                        coverage_ocf=1.2, ocf_to_np=8.37,
                         roe_3y=11.5, div_yoy=8, payout_ratio=30, np_yoy=2)
     assert bonus_max(PARAMS, m=m_missing) == 103  # FCF不评分，银保/非银保无差异
     m_both = Metrics(symbol="C", name="某股", industry="", is_bank=False,
                      close=5.0, pb=0.6, dividend_yield=6.5, cont_div_years=12,
                      sustainable_yield=5.0, yield_basis="median_3y",
-                     coverage_ocf=1.2, coverage_fcf=None, ocf_to_np=None,
+                     coverage_ocf=1.2, ocf_to_np=None,
                      roe_3y=11.5, div_yoy=8, payout_ratio=30, np_yoy=2)
     assert bonus_max(PARAMS, m=m_both) == 78  # 净现比缺失 → 剔25（缺失≠0分）
 
