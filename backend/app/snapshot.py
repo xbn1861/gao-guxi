@@ -511,7 +511,6 @@ def build_snapshot(trade_day: date = None, save: bool = True) -> pd.DataFrame:
             "coverage_ocf": m.coverage_ocf,
             "np_ocf_basis": m.np_ocf_basis,
             "fcf_cover_basis": m.fcf_cover_basis,
-            "coverage_basis": m.coverage_basis,
             "div_growth_cagr": m.div_growth_cagr,
             "div_growth_basis": m.div_growth_basis,
             "np_growth_cagr": m.np_growth_cagr,

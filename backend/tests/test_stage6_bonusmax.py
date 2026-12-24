@@ -28,7 +28,7 @@ def test_global_bonus_max_103():
 
 
 def test_bank_grouped_bonus_max_78():
-    # 银保组剔除 FCF覆盖12+净现比13 → 78（bonus_max(params, m) 已支持）
+    # 银保组剔除净现比25（13+并入的FCF覆盖12）→ 78；12-24 起豁免按 is_fi 判，不再看字段是否为空
     assert bonus_max(PARAMS, m=_gonghang()) == 78
 
 
@@ -48,7 +48,7 @@ def test_grouped_na_rule_denominator_72():
     # 分组化 na 规则（方案文档四B）：覆盖稳定性缺失 → 分母 78−6=72，
     # 缺失≠0分在分组化下不失效（逐股分母 = bonus_max(params,m) − 缺失项上限）
     m = _gonghang()
-    base = bonus_max(PARAMS, m=m)          # 78（剔 FCF覆盖12+净现比13）
+    base = bonus_max(PARAMS, m=m)          # 78（剔净现比25）
     coverage_stability_points = int(PARAMS.get("coverage_stability", {}).get("points", 6))
     denominator_when_na = base - coverage_stability_points
     assert denominator_when_na == 72
@@ -67,15 +67,15 @@ def test_diversified_finance_not_exempt():
 
 
 def test_demo_rows_bonus_max_group():
-    # demo/preview 路径（seed_demo）与 build_snapshot 同步：输出行含 bonus_max_group，
-    # FCF不评分后分母只由净现比缺失与否决定：净现比可得 → 103（银保/非银保无差异）；
-    # 净现比缺失 → 78（剔25，缺失≠0分）
+    # demo/preview 路径（seed_demo）与 build_snapshot 同步：输出行含 bonus_max_group；
+    # 12-24 裁决：银保（is_fi）不论净现比是否可算，一律剔 25 → 78（口径不适用 ≠ 缺失）；
+    # 非银保：净现比可得 → 103，缺失 → 78
     from seed_demo import demo_rows
     rows = demo_rows(PARAMS)
     assert rows, "demo_rows 不应为空"
     by_name = {r["name"]: r["bonus_max_group"] for r in rows}
-    assert by_name["工商银行"] == 103
-    assert by_name["江苏银行"] == 103
+    assert by_name["工商银行"] == 78
+    assert by_name["江苏银行"] == 78
     assert by_name["中国神华"] == 103
     assert by_name["假高息示范"] == 78  # 净现比缺失 → 剔25
     assert all(r["bonus_max_group"] in (103, 78) for r in rows)
@@ -94,21 +94,23 @@ def test_inject_bank_sample_78():
 
 
 def test_bank_denominator_per_stock_two_scenarios():
-    # FCF不评分后：分母只由净现比缺失与否决定，银保/非银保无差异（不写死）
-    # 场景1 净现比可得（fcf_cover=None 也不再剔除）→ 分母103
-    m_real = Metrics(symbol="000001", name="平安银行", industry="银行", is_bank=True,
-                     close=5.0, pb=0.6, dividend_yield=6.5, cont_div_years=12,
-                     sustainable_yield=5.0, yield_basis="median_3y",
-                     coverage_ocf=1.2, ocf_to_np=8.37,
-                     roe_3y=11.5, div_yoy=8, payout_ratio=30, np_yoy=2)
-    assert bonus_max(PARAMS, m=m_real) == 103
-    # 场景2 净现比缺失 → 剔25 → 分母78
-    m_cons = Metrics(symbol="601398", name="工商银行", industry="银行", is_bank=True,
-                     close=5.0, pb=0.6, dividend_yield=6.5, cont_div_years=12,
-                     sustainable_yield=5.0, yield_basis="median_3y",
-                     coverage_ocf=1.2, ocf_to_np=None,
-                     roe_3y=11.5, div_yoy=8, payout_ratio=30, np_yoy=2)
-    assert bonus_max(PARAMS, m=m_cons) == 78
+    # 12-24 裁决：豁免判「口径不适用」（is_fi），不判「字段是否为空」。
+    # 银保：净现比算得出来也不可比 → 恒剔 25 → 78；非银保：有值 103 / 缺失 78
+    _kw = dict(close=5.0, pb=0.6, dividend_yield=6.5, cont_div_years=12,
+               sustainable_yield=5.0, yield_basis="median_3y",
+               coverage_ocf=1.2, roe_3y=11.5, div_yoy=8, payout_ratio=30, np_yoy=2)
+    m_bank = Metrics(symbol="000001", name="平安银行", industry="银行", is_bank=True,
+                     ocf_to_np=8.37, **_kw)
+    assert bonus_max(PARAMS, m=m_bank) == 78
+    m_ins = Metrics(symbol="601318", name="中国平安", industry="", is_insurance=True,
+                    ocf_to_np=5.12, **_kw)
+    assert bonus_max(PARAMS, m=m_ins) == 78
+    m_ok = Metrics(symbol="600741", name="华域汽车", industry="汽车零部件",
+                   ocf_to_np=2.3, **_kw)
+    assert bonus_max(PARAMS, m=m_ok) == 103
+    m_miss = Metrics(symbol="600741", name="华域汽车", industry="汽车零部件",
+                     ocf_to_np=None, **_kw)
+    assert bonus_max(PARAMS, m=m_miss) == 78
 
 
 def test_industry_unknown_mark():
@@ -132,21 +134,20 @@ def test_industry_unknown_mark():
 
 
 def test_na_basis_field_missing_vs_bank():
-    # FCF覆盖已移除独立评分（阶段6最终拍板）：分母只由净现比缺失与否决定；
-    # 净现比=None 不论 is_bank 一律从 bonus_max 剔除（缺失≠0分）；
-    # is_bank=True → na_bank_insurance；非银保缺失 → na_field_missing
+    # 12-24 裁决：银保按 is_fi 豁免（口径不适用），非银保净现比缺失才剔（缺失≠0分）；
+    # is_bank=True → na_bank_insurance；is_insurance=True → na_insurance；其余缺失 → na_field_missing
     m_real = Metrics(symbol="000001", name="平安银行", industry="银行", is_bank=True,
                      close=5.0, pb=0.6, dividend_yield=6.5, cont_div_years=12,
                      sustainable_yield=5.0, yield_basis="median_3y",
                      coverage_ocf=1.2, ocf_to_np=8.37,
                      roe_3y=11.5, div_yoy=8, payout_ratio=30, np_yoy=2)
-    assert bonus_max(PARAMS, m=m_real) == 103
+    assert bonus_max(PARAMS, m=m_real) == 78
     m_missing = Metrics(symbol="B", name="某股", industry="", is_bank=False,
                         close=5.0, pb=0.6, dividend_yield=6.5, cont_div_years=12,
                         sustainable_yield=5.0, yield_basis="median_3y",
                         coverage_ocf=1.2, ocf_to_np=8.37,
                         roe_3y=11.5, div_yoy=8, payout_ratio=30, np_yoy=2)
-    assert bonus_max(PARAMS, m=m_missing) == 103  # FCF不评分，银保/非银保无差异
+    assert bonus_max(PARAMS, m=m_missing) == 103  # 非银保且有值 → 全额分母
     m_both = Metrics(symbol="C", name="某股", industry="", is_bank=False,
                      close=5.0, pb=0.6, dividend_yield=6.5, cont_div_years=12,
                      sustainable_yield=5.0, yield_basis="median_3y",
@@ -164,7 +165,7 @@ def test_na_basis_marks_in_snapshot():
     r = pd.Series({"symbol": "000001", "name": "平安银行", "industry": "",
                    "close": 5.0, "pb": 0.6, "pe": 5.0, "turnover": 1.0})
     m = build_metrics(r, now, PARAMS)
-    assert m.fcf_cover == 17.02                       # DIV_PAY 缺失回退生效
+    assert m.fcf_cover == 16.91                       # 年报口径（12-24 改）+ DIV_PAY 回退生效
     assert m.fcf_cover_basis == "na_bank_insurance"   # 名称兜底：银保豁免生效
     m_bank = build_metrics(pd.Series({**r, "industry": "银行"}), now, PARAMS)
     assert m_bank.fcf_cover_basis == "na_bank_insurance"  # 银保（语义豁免）

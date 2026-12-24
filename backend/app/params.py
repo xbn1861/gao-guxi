@@ -99,6 +99,10 @@ def _exempted(item: dict, m) -> bool:
     拍板），exempt_if 仅剩净现比。"""
     if item.get("exempt_if") is None or m is None:
         return False
+    # 12-24 裁决：豁免判的是「口径不适用」，不是「字段恰好为空」。银保的净现比算得出来
+    # 但不可比，按 is_fi 豁免，13 分不得占分母（否则银保组被系统性压 13 分，103 假分母）。
+    if item["exempt_if"] == "is_bank" and getattr(m, "is_fi", False):
+        return True
     return get_field(m, item["field"]) is None
 
 

@@ -225,6 +225,7 @@ def test_cashflow_metrics_normal():
     """正常现金流数据：净现比、FCF 覆盖与分红率计算正确。"""
     from app.cleaner import cashflow_metrics
     import pandas as pd
-    df = pd.DataFrame({"NETCASH_OPERATE": [1000.0], "NETPROFIT": [800.0],
+    df = pd.DataFrame({"REPORT_DATE": ["2025-12-31"],
+                       "NETCASH_OPERATE": [1000.0], "NETPROFIT": [800.0],
                        "CONSTRUCT_LONG_ASSET": [200.0], "DIV_PAY": [500.0]})
     assert cashflow_metrics(df) == (1.25, 1.6, 62.5)

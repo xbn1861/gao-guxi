@@ -77,7 +77,9 @@ def test_cashflow_reversed_order_uses_latest():
     """倒序缓存：iloc[-1] 会取 2003 年的行——必须按报告期排序后取最新。"""
     df = pd.DataFrame.from_records(list(reversed(_cashflow_rows())))
     ocf, fcf, payout = cleaner.cashflow_metrics(df)
-    assert (ocf, fcf, payout) == (1.5, 2.5, 50.0)
+    # 净现比取最新报告期（300/200=1.5）；FCF覆盖与分红率只用年报 2025-12-31
+    # （12-24 起：季度累计行的分红支出是全年已派现金，与当季净利润混比失真）
+    assert (ocf, fcf, payout) == (1.5, 2.67, 47.37)
 
 
 def test_cashflow_latest_row_missing_falls_back():
@@ -152,7 +154,7 @@ def test_div_pay_fallback_assign_dividend():
     （阶段6拍板 b：东财主源该科目字段名不同，含利息、覆盖倍数偏保守）。"""
     import pandas as pd
     from app import cleaner
-    base = {"REPORT_DATE": "2026-09-30", "NETCASH_OPERATE": 1000,
+    base = {"REPORT_DATE": "2025-12-31", "NETCASH_OPERATE": 1000,
             "NETPROFIT": 500, "CONSTRUCT_LONG_ASSET": 100}
     ocf, fcf, payout = cleaner.cashflow_metrics(pd.DataFrame([dict(base, DIV_PAY=200)]))
     assert fcf == round((1000 - 100) / 200, 2)          # DIV_PAY 优先

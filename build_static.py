@@ -124,7 +124,6 @@ def row_to_dict(r: dict) -> dict:
         "bonus_max_group": _clean(r.get("bonus_max_group")),
         "np_ocf_basis": _clean(r.get("np_ocf_basis")),
         "fcf_cover_basis": _clean(r.get("fcf_cover_basis")),
-        "coverage_basis": _clean(r.get("coverage_basis")),
         "pb_bonus_blocked_reason": _clean(r.get("pb_bonus_blocked_reason")),
         "revenue_cagr_3y": _clean(r.get("revenue_cagr_3y")),
         "revenue_decline_flag": _clean(r.get("revenue_decline_flag")),

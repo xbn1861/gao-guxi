@@ -54,7 +54,6 @@ class Metrics:
     ocf_to_np_3y: Optional[float] = None      # 近3年净现比中位数
     np_ocf_basis: Optional[str] = None        # 银保不适用标 na_bank_insurance
     fcf_cover_basis: Optional[str] = None     # 银保不适用标 na_bank_insurance
-    coverage_basis: Optional[str] = None      # 银保不适用标 na_bank_insurance
     pb_bonus_blocked_reason: Optional[str] = None  # PB低位加分被阻断的原因（不静默）
     revenue_cagr_3y: Optional[float] = None   # 近3年营收CAGR %（营收稳定性门槛）
     revenue_decline_flag: Optional[bool] = None  # 近4报告期≥3期营收同比下滑

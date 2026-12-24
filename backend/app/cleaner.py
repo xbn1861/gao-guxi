@@ -578,10 +578,14 @@ def cashflow_metrics(cash_df: Optional[pd.DataFrame]) -> Tuple[Optional[float], 
                     cfo = pd.to_numeric(row.get("CFOToNP"), errors="coerce")
                     if pd.notna(cfo):
                         ocf_to_np = round(float(cfo), 2)
-            if fcf_cover is None and pd.notna(ocf) and pd.notna(capex) \
+            # 分红率 / FCF 覆盖只用年报（12-31）：季度累计行的分红支出是全年已派现金、
+            # 净利润与经营现金流只到当季，比出来虚高或虚低（三季报口径实测分红率
+            # 156%/136%/109%，12-24 修）；无年报行则留 None，宁缺不给假数
+            _is_annual = "-12-31" in str(row.get("REPORT_DATE", ""))
+            if fcf_cover is None and _is_annual and pd.notna(ocf) and pd.notna(capex) \
                     and pd.notna(div_paid) and div_paid > 0:
                 fcf_cover = round((float(ocf) - float(capex)) / float(div_paid), 2)
-            if payout_ratio is None and pd.notna(np_) and np_ > 0 \
+            if payout_ratio is None and _is_annual and pd.notna(np_) and np_ > 0 \
                     and pd.notna(div_paid) and div_paid > 0:
                 payout_ratio = round(float(div_paid) / float(np_) * 100, 2)
             if ocf_to_np is not None and fcf_cover is not None and payout_ratio is not None:

@@ -226,6 +226,7 @@ INDUSTRY_MAP_MIN_ENTRIES = 1000
 # 走 overall_fallback 分组、弱周期 3 分拿不到）。只收录已核实条目，勿凭印象加。
 INDUSTRY_MAP_PATCH = {
     "600741": "汽车零部件",  # 华域汽车；东财 f127 2026-12-14 核实，clist f100 漏收
+    "603368": "医药商业",    # 柳药集团；东财 f127 2026-12-24 核实（push2 stock/get 直取），clist 漏收
 }
 
 
